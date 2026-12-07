@@ -3,6 +3,7 @@
 
 Usage: python3 -I scripts/extract-logos.py SRC_DIR OUT_DIR
 """
+import html as htmllib
 import re
 import sys
 from pathlib import Path
@@ -35,13 +36,15 @@ def fmt(n: float) -> str:
 
 
 def prefix_ids(svg_inner: str, pre: str) -> str:
-    for id_ in set(re.findall(r'\bid="([^"]+)"', svg_inner)):
-        svg_inner = (
-            svg_inner.replace(f'id="{id_}"', f'id="{pre}{id_}"')
-            .replace(f"url(#{id_})", f"url(#{pre}{id_})")
-            .replace(f'href="#{id_}"', f'href="#{pre}{id_}"')
-        )
-    return svg_inner
+    """Prefix every id and every reference to it, in one pass (safe when one id is a prefix of another)."""
+    ids = set(re.findall(r'(?<![\w-])id="([^"]+)"', svg_inner))
+    if not ids:
+        return svg_inner
+    names = "|".join(re.escape(i) for i in sorted(ids, key=len, reverse=True))
+    pattern = re.compile(
+        rf'((?<![\w-])id="|url\(\s*[\'"]?#|href="#)({names})(?=["\'\s)])'
+    )
+    return pattern.sub(lambda m: f"{m.group(1)}{pre}{m.group(2)}", svg_inner)
 
 
 def read(path: Path):
@@ -54,6 +57,8 @@ def read(path: Path):
     for i, m in enumerate(SVG_RE.finditer(html)):
         attrs, inner = m.group(1), m.group(2)
         style = attr(attrs, "style") or ""
+        if not attr(attrs, "viewBox"):
+            raise ValueError(f"{path.name}: <svg> piece {i} has no viewBox")
         pieces.append(
             {
                 "label": attr(attrs, "aria-label") or f"piece-{i}",
@@ -70,6 +75,16 @@ def read(path: Path):
         {"x": float(x), "y": float(y), "w": float(rw), "h": float(rh), "fill": fill}
         for x, y, rw, rh, fill in RECT_RE.findall(html)
     ]
+    # Every absolutely positioned element must be understood: an svg piece, a solid rect,
+    # or a text label (designer annotations in Elemente, intentionally skipped).
+    absolute = len(re.findall(r"position:\s*absolute", html))
+    labels = len(re.findall(r'<div style="position: absolute;[^"]*font-size', html))
+    if absolute != len(pieces) + len(rects) + labels:
+        print(
+            f"WARNING {path.name}: {absolute} positioned elements, but only "
+            f"{len(pieces)} svg + {len(rects)} rects + {labels} labels recognised",
+            file=sys.stderr,
+        )
     return (w, h, bg), pieces, rects
 
 
@@ -77,7 +92,7 @@ def build(pieces, box, bg=None, label="Auto VIT", rects=()) -> str:
     x, y, w, h = box
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-        f'viewBox="{fmt(x)} {fmt(y)} {fmt(w)} {fmt(h)}" role="img" aria-label="{label}">'
+        f'viewBox="{fmt(x)} {fmt(y)} {fmt(w)} {fmt(h)}" role="img" aria-label="{htmllib.escape(label, quote=True)}">'
     ]
     if bg:
         out.append(f'<rect x="{fmt(x)}" y="{fmt(y)}" width="{fmt(w)}" height="{fmt(h)}" fill="{bg}"/>')

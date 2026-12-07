@@ -103,11 +103,10 @@ const nextConfig: NextConfig = {
 
 export default nextConfig;
 ```
-- [ ] **Step 3: Ignore secrets and local outputs.** Append to `.gitignore`:
+- [ ] **Step 3: Ignore secrets and local outputs.** Append to `.gitignore` (`/out/` is already there from create-next-app):
 ```
 .dev.vars
 .wrangler/
-/out/
 /test-results/
 /playwright-report/
 ```
@@ -158,71 +157,138 @@ git commit -m "chore: scaffold Next.js static export project"
 ### Task 2: Unit tests, color tokens, fonts, token preview page
 
 **Files:**
-- Create: `vitest.config.ts`, `src/lib/contrast.ts`, `tests/unit/contrast.test.ts`
+- Create: `vitest.config.mts`, `src/lib/tokens.ts`, `src/lib/contrast.ts`, `tests/unit/tokens.test.ts`, `tests/unit/contrast.test.ts`, `scripts/font-fallbacks.mjs`, `.nvmrc`
 - Modify: `src/app/globals.css`, `src/app/layout.tsx`, `src/app/page.tsx` (temporary token preview, removed in Task 7), `package.json` scripts
 
-**Interfaces:** Produces `contrastRatio(fg: string, bg: string): number`; Tailwind classes `bg-black bg-graphite text-silver text-headlight bg-signal-red border-steel border-field-line font-heading font-body`.
+**Interfaces:** Produces `tokens` (hex per color name, same as `globals.css`), `contrastRatio(fg: string, bg: string): number` (throws on invalid hex); Tailwind classes `bg-black bg-graphite text-silver text-headlight bg-signal-red border-steel border-field-line font-heading font-body`.
 
 - [ ] **Step 1: Install Vitest**
 ```bash
 npm i -D vitest
 ```
-`vitest.config.ts`:
+`vitest.config.mts` (ESM, avoids Vite's CommonJS warning):
 ```ts
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import path from "node:path";
 
 export default defineConfig({
-  resolve: { alias: { "@": path.resolve(__dirname, "src") } },
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: { include: ["tests/unit/**/*.test.ts"], environment: "node" },
 });
 ```
-Add to `package.json` `"scripts"`: `"test": "vitest run"`, `"test:watch": "vitest"`.
+Add to `package.json` `"scripts"`: `"test": "vitest run"`, `"test:watch": "vitest"`. Pin Node: `echo 22 > .nvmrc && npm pkg set engines.node=">=22"` (Cloudflare Pages reads `.nvmrc`). If npm reports a peer conflict on `@types/node`, install `@types/node@^22` with Vitest.
+
+`src/lib/tokens.ts` (single source of the hex values; a test checks `globals.css` against it):
+```ts
+/** Brand color tokens. Must match the --color-* values in src/app/globals.css (checked by tests/unit/tokens.test.ts). */
+export const tokens = {
+  black: "#000000",
+  graphite: "#39434b",
+  steel: "#59636b",
+  "field-line": "#8a949c",
+  silver: "#c6cbcf",
+  "silver-light": "#f8f9f9",
+  headlight: "#a9d4ff",
+  "signal-red": "#d0021b",
+  white: "#ffffff",
+} as const;
+
+export type TokenName = keyof typeof tokens;
+```
+`tests/unit/tokens.test.ts`:
+```ts
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { tokens } from "@/lib/tokens";
+
+const css = readFileSync(path.resolve(__dirname, "../../src/app/globals.css"), "utf8");
+
+function cssColor(name: string): string | undefined {
+  return css.match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6})`))?.[1].toLowerCase();
+}
+
+describe("color tokens", () => {
+  it.each(Object.entries(tokens))("globals.css --color-%s matches tokens.ts", (name, hex) => {
+    expect(cssColor(name)).toBe(hex.toLowerCase());
+  });
+
+  it("globals.css declares no color that tokens.ts does not know", () => {
+    const declared = [...css.matchAll(/--color-([a-z-]+):/g)].map((m) => m[1]).sort();
+    expect(declared).toEqual(Object.keys(tokens).sort());
+  });
+});
+```
 
 - [ ] **Step 2: Write the failing test** `tests/unit/contrast.test.ts`
 ```ts
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/lib/contrast";
+import { tokens as t } from "@/lib/tokens";
 
 const AA_TEXT = 4.5;
 const AA_NON_TEXT = 3;
 
 describe("contrastRatio", () => {
   it("is 21 for white on black", () => {
-    expect(contrastRatio("#FFFFFF", "#000000")).toBeCloseTo(21, 1);
+    expect(contrastRatio("#FFFFFF", "#000000")).toBeCloseTo(21, 2);
+  });
+  it("is 1 for identical colors", () => {
+    expect(contrastRatio("#39434b", "#39434b")).toBeCloseTo(1, 5);
   });
   it("is symmetric", () => {
-    expect(contrastRatio("#000000", "#FFFFFF")).toBeCloseTo(21, 1);
+    expect(contrastRatio(t.steel, t.black)).toBeCloseTo(contrastRatio(t.black, t.steel), 10);
+  });
+  it("accepts 3-digit hex", () => {
+    expect(contrastRatio("#fff", "#000")).toBeCloseTo(21, 2);
+  });
+  it("matches known WCAG reference values", () => {
+    // #777777 on white is the classic "just fails AA" grey: 4.48:1
+    expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
+    // #767676 on white is the classic "just passes AA" grey: 4.54:1
+    expect(contrastRatio("#767676", "#ffffff")).toBeCloseTo(4.54, 2);
+  });
+  it.each(["#zzzzzz", "fff", "#12345", "#11223344", ""])("throws on invalid color %j", (bad) => {
+    expect(() => contrastRatio(bad, "#000000")).toThrow(/invalid color/i);
   });
 });
 
-describe("Auto VIT token pairs used for text", () => {
-  const textPairs: [string, string, string][] = [
-    ["white on black", "#FFFFFF", "#000000"],
-    ["silver on black", "#C6CBCF", "#000000"],
-    ["headlight on black", "#A9D4FF", "#000000"],
-    ["white on graphite", "#FFFFFF", "#39434B"],
-    ["silver on graphite", "#C6CBCF", "#39434B"],
-    ["headlight on graphite", "#A9D4FF", "#39434B"],
-    ["white on signal-red (button)", "#FFFFFF", "#D0021B"],
-  ];
-  it.each(textPairs)("%s passes AA (4.5:1)", (_n, fg, bg) => {
+describe("documented ratios (docs/plan.md Global Constraints)", () => {
+  it.each([
+    ["steel on black", t.steel, t.black, 3.42],
+    ["steel on graphite", t.steel, t.graphite, 1.65],
+    ["field-line on graphite", t["field-line"], t.graphite, 3.27],
+    ["white on signal-red", t.white, t["signal-red"], 5.67],
+  ])("%s is %f:1", (_n, fg, bg, expected) => {
+    expect(contrastRatio(fg, bg)).toBeCloseTo(expected, 2);
+  });
+});
+
+describe("token pairs used for text pass AA (4.5:1)", () => {
+  it.each([
+    ["white on black", t.white, t.black],
+    ["silver on black", t.silver, t.black],
+    ["headlight on black", t.headlight, t.black],
+    ["white on graphite", t.white, t.graphite],
+    ["silver on graphite", t.silver, t.graphite],
+    ["headlight on graphite", t.headlight, t.graphite],
+    ["white on signal-red (button)", t.white, t["signal-red"]],
+  ])("%s", (_n, fg, bg) => {
     expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
   it("steel is NOT allowed as text (documents the rule)", () => {
-    expect(contrastRatio("#59636B", "#000000")).toBeLessThan(AA_TEXT);
+    expect(contrastRatio(t.steel, t.black)).toBeLessThan(AA_TEXT);
   });
 });
 
-describe("Auto VIT non-text pairs (borders, focus ring)", () => {
-  const pairs: [string, string, string][] = [
-    ["field-line on graphite", "#8A949C", "#39434B"],
-    ["headlight focus ring on black", "#A9D4FF", "#000000"],
-    ["headlight focus ring on graphite", "#A9D4FF", "#39434B"],
-    ["steel border on black", "#59636B", "#000000"],
-  ];
-  it.each(pairs)("%s passes 3:1", (_n, fg, bg) => {
+describe("non-text pairs (borders, focus ring) pass 3:1", () => {
+  it.each([
+    ["field-line on graphite", t["field-line"], t.graphite],
+    ["headlight focus ring on black", t.headlight, t.black],
+    ["headlight focus ring on graphite", t.headlight, t.graphite],
+    ["steel border on black", t.steel, t.black],
+  ])("%s", (_n, fg, bg) => {
     expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_NON_TEXT);
   });
 });
@@ -236,7 +302,10 @@ function channel(v: number): number {
 }
 
 function luminance(hex: string): number {
-  const h = hex.replace("#", "");
+  if (!/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(hex)) {
+    throw new Error(`Invalid color "${hex}": use #rgb or #rrggbb`);
+  }
+  const h = hex.slice(1);
   const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
@@ -255,6 +324,26 @@ export function contrastRatio(fg: string, bg: string): number {
 npm i @fontsource-variable/montserrat @fontsource-variable/inter
 ```
 They declare the families `"Montserrat Variable"` and `"Inter Variable"` with `font-display: swap`.
+
+To stop text jumping when the fonts arrive (CLS), add metric-matched fallbacks: `npm i -D @capsizecss/core @capsizecss/metrics`, create `scripts/font-fallbacks.mjs`:
+```js
+// Prints @font-face rules for metric-matched fallback fonts, so text does not jump
+// when Montserrat / Inter finish loading (less layout shift, better Lighthouse CLS).
+// Usage: node scripts/font-fallbacks.mjs   → paste the output into src/app/globals.css
+import { createFontStack } from "@capsizecss/core";
+import arial from "@capsizecss/metrics/arial";
+import inter from "@capsizecss/metrics/inter";
+import montserrat from "@capsizecss/metrics/montserrat";
+
+const parts = [];
+for (const font of [montserrat, inter]) {
+  const { fontFaces } = createFontStack([font, arial], { fontFaceFormat: "styleString" });
+  // Arial is not installed on most Linux/Android devices; Liberation Sans has the same metrics.
+  parts.push(fontFaces.replace("local('ArialMT');", "local('ArialMT'), local('Liberation Sans'), local('Helvetica');"));
+}
+console.log(parts.join("\n"));
+```
+Run `node scripts/font-fallbacks.mjs` and paste its output into `globals.css` (Step 7 already contains it). Measured: fallback width within 2% of the real fonts (plain Arial was ~10% narrower), same line height.
 - [ ] **Step 7: Tokens.** Replace `src/app/globals.css`:
 ```css
 @import "tailwindcss";
@@ -270,8 +359,26 @@ They declare the families `"Montserrat Variable"` and `"Inter Variable"` with `f
   --color-signal-red: #d0021b;
   --color-white: #ffffff;
 
-  --font-heading: "Montserrat Variable", Arial, sans-serif;
-  --font-body: "Inter Variable", Arial, sans-serif;
+  --font-heading: "Montserrat Variable", "Montserrat Fallback", sans-serif;
+  --font-body: "Inter Variable", "Inter Fallback", sans-serif;
+}
+
+/* Metric-matched fallbacks: generated by `node scripts/font-fallbacks.mjs` */
+@font-face {
+  font-family: "Montserrat Fallback";
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Helvetica');
+  ascent-override: 85.7923%;
+  descent-override: 22.2457%;
+  line-gap-override: 0%;
+  size-adjust: 112.8307%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Helvetica');
+  ascent-override: 90.4365%;
+  descent-override: 22.518%;
+  line-gap-override: 0%;
+  size-adjust: 107.1194%;
 }
 
 :root {
@@ -284,10 +391,16 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -361,13 +474,14 @@ git commit -m "feat: add color tokens, fonts and contrast tests"
 
 Each `.dc.html` file holds 1–7 `<svg>` pieces absolutely positioned on an artboard (1254×1254, 1080×1080, 1254×1020 or 363×212). The script merges them into one SVG: each piece becomes a nested `<svg x y width height viewBox>` so nothing is redrawn. Gradient/filter IDs are prefixed per piece to avoid collisions.
 
-- [ ] **Step 1: Write the script** `scripts/extract-logos.py`
+- [ ] **Step 1: Write the script** `scripts/extract-logos.py` (it prints a WARNING if a positioned element is neither an svg piece, a solid rect nor a text label)
 ```python
 #!/usr/bin/env python3
 """Merge the positioned <svg> pieces of Auto VIT .dc.html files into clean SVG files.
 
 Usage: python3 -I scripts/extract-logos.py SRC_DIR OUT_DIR
 """
+import html as htmllib
 import re
 import sys
 from pathlib import Path
@@ -400,13 +514,15 @@ def fmt(n: float) -> str:
 
 
 def prefix_ids(svg_inner: str, pre: str) -> str:
-    for id_ in set(re.findall(r'\bid="([^"]+)"', svg_inner)):
-        svg_inner = (
-            svg_inner.replace(f'id="{id_}"', f'id="{pre}{id_}"')
-            .replace(f"url(#{id_})", f"url(#{pre}{id_})")
-            .replace(f'href="#{id_}"', f'href="#{pre}{id_}"')
-        )
-    return svg_inner
+    """Prefix every id and every reference to it, in one pass (safe when one id is a prefix of another)."""
+    ids = set(re.findall(r'(?<![\w-])id="([^"]+)"', svg_inner))
+    if not ids:
+        return svg_inner
+    names = "|".join(re.escape(i) for i in sorted(ids, key=len, reverse=True))
+    pattern = re.compile(
+        rf'((?<![\w-])id="|url\(\s*[\'"]?#|href="#)({names})(?=["\'\s)])'
+    )
+    return pattern.sub(lambda m: f"{m.group(1)}{pre}{m.group(2)}", svg_inner)
 
 
 def read(path: Path):
@@ -419,6 +535,8 @@ def read(path: Path):
     for i, m in enumerate(SVG_RE.finditer(html)):
         attrs, inner = m.group(1), m.group(2)
         style = attr(attrs, "style") or ""
+        if not attr(attrs, "viewBox"):
+            raise ValueError(f"{path.name}: <svg> piece {i} has no viewBox")
         pieces.append(
             {
                 "label": attr(attrs, "aria-label") or f"piece-{i}",
@@ -435,6 +553,16 @@ def read(path: Path):
         {"x": float(x), "y": float(y), "w": float(rw), "h": float(rh), "fill": fill}
         for x, y, rw, rh, fill in RECT_RE.findall(html)
     ]
+    # Every absolutely positioned element must be understood: an svg piece, a solid rect,
+    # or a text label (designer annotations in Elemente, intentionally skipped).
+    absolute = len(re.findall(r"position:\s*absolute", html))
+    labels = len(re.findall(r'<div style="position: absolute;[^"]*font-size', html))
+    if absolute != len(pieces) + len(rects) + labels:
+        print(
+            f"WARNING {path.name}: {absolute} positioned elements, but only "
+            f"{len(pieces)} svg + {len(rects)} rects + {labels} labels recognised",
+            file=sys.stderr,
+        )
     return (w, h, bg), pieces, rects
 
 
@@ -442,7 +570,7 @@ def build(pieces, box, bg=None, label="Auto VIT", rects=()) -> str:
     x, y, w, h = box
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-        f'viewBox="{fmt(x)} {fmt(y)} {fmt(w)} {fmt(h)}" role="img" aria-label="{label}">'
+        f'viewBox="{fmt(x)} {fmt(y)} {fmt(w)} {fmt(h)}" role="img" aria-label="{htmllib.escape(label, quote=True)}">'
     ]
     if bg:
         out.append(f'<rect x="{fmt(x)}" y="{fmt(y)}" width="{fmt(w)}" height="{fmt(h)}" fill="{bg}"/>')
@@ -511,7 +639,7 @@ python3 -I scripts/extract-logos.py ../src/logo public/brand
 ls -la public/brand
 ```
 Expected: 7 logo files + `car.svg`, `word-auto.svg`, `word-vit.svg`, `red-line.svg`, `tagline.svg`.
-- [ ] **Step 3: Visual check against the originals.** Serve the originals (`cd ../src/logo && python3 -I -m http.server 8000`), screenshot each artboard in headless Chrome, screenshot the extracted SVG placed at the same coordinates on the same background, and pixel-diff them (Pillow). Expected: the 5 logos are pixel-identical (max diff 0); the 2 square profile logos differ only by 1 px anti-aliasing on edges (~0.2% of pixels), because their pieces sit on fractional pixel positions. Also render a contact sheet of all 12 SVGs (`docs/screenshots/phase1-logos.png`). Note found during execution: the red bar in `PozaProfil*.dc.html` is an HTML `<div>`, not an SVG piece; the script converts such solid `<div>`s into `<rect>`s.
+- [ ] **Step 3: Visual check against the originals.** Serve the originals (`cd ../src/logo && python3 -I -m http.server 8000`), screenshot each artboard in headless Chrome, screenshot the extracted SVG placed at the same coordinates on the same background, and pixel-diff them (Pillow). Expected: the 5 logos are pixel-identical (max diff 0); the 2 square profile logos differ only by 1 px anti-aliasing on edges (~0.2% of pixels), because their pieces sit on fractional pixel positions. Also render a contact sheet of all 12 SVGs (`docs/screenshots/phase1-logos.png`). Use the SVGs through `<img>` (as this plan does), not inlined: the per-piece id prefixes (`p0-`, `p1-`…) repeat across files, so two inlined logos on one page would clash. Note found during execution: the red bar in `PozaProfil*.dc.html` is an HTML `<div>`, not an SVG piece; the script converts such solid `<div>`s into `<rect>`s.
 - [ ] **Step 4: Commit**
 ```bash
 git add scripts/extract-logos.py public/brand
@@ -525,22 +653,36 @@ git commit -m "feat: extract logo SVGs from the logo project"
 - [ ] **Step 1: Script** `scripts/compress-video.sh`
 ```bash
 #!/usr/bin/env bash
-# Usage: scripts/compress-video.sh path/to/autovit-faruri-video.mp4
+# Makes the web versions of the hero video: H.264 MP4, VP9 WebM and a poster from the last frame.
+# Usage: scripts/compress-video.sh path/to/autovit-faruri-video.mp4   (works from any folder)
 set -euo pipefail
+
+if [ $# -ne 1 ] || [ ! -f "$1" ]; then
+  echo "Usage: $0 path/to/source-video.mp4" >&2
+  exit 1
+fi
 IN="$1"
-OUT=public/video
+OUT="$(cd "$(dirname "$0")/.." && pwd)/public/video"
 mkdir -p "$OUT"
 
-# H.264, no audio, 720x1280, fast start for streaming
-ffmpeg -y -i "$IN" -an -vf "scale=720:1280" -c:v libx264 -preset veryfast -crf 24 \
+# The hero expects a vertical 9:16 clip; refuse anything else instead of stretching it.
+IFS=x read -r W H < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$IN")
+if [ $((W * 16)) -ne $((H * 9)) ]; then
+  echo "Expected a 9:16 video, got ${W}x${H}" >&2
+  exit 1
+fi
+SCALE="scale=720:-2"
+
+# H.264, no audio, fast start for streaming
+ffmpeg -y -loglevel error -i "$IN" -an -vf "$SCALE" -c:v libx264 -preset veryfast -crf 24 \
   -pix_fmt yuv420p -movflags +faststart "$OUT/headlights.mp4"
 
 # VP9 WebM, no audio
-ffmpeg -y -i "$IN" -an -vf "scale=720:1280" -c:v libvpx-vp9 -crf 34 -b:v 0 -row-mt 1 \
+ffmpeg -y -loglevel error -i "$IN" -an -vf "$SCALE" -c:v libvpx-vp9 -crf 34 -b:v 0 -row-mt 1 \
   "$OUT/headlights.webm"
 
 # Poster = last frame (headlights on)
-ffmpeg -y -sseof -0.1 -i "$IN" -frames:v 1 -vf "scale=720:1280" -c:v libwebp -quality 82 \
+ffmpeg -y -loglevel error -sseof -0.1 -i "$IN" -frames:v 1 -vf "$SCALE" -c:v libwebp -quality 82 \
   "$OUT/headlights-poster.webp"
 
 ls -lh "$OUT"

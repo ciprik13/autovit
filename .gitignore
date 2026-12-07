@@ -43,6 +43,8 @@ next-env.d.ts
 # local secrets and outputs
 .dev.vars
 .wrangler/
-/out/
 /test-results/
 /playwright-report/
+
+# python
+__pycache__/

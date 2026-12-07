@@ -4,7 +4,10 @@ function channel(v: number): number {
 }
 
 function luminance(hex: string): number {
-  const h = hex.replace("#", "");
+  if (!/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(hex)) {
+    throw new Error(`Invalid color "${hex}": use #rgb or #rrggbb`);
+  }
+  const h = hex.slice(1);
   const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
