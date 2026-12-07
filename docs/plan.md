@@ -373,6 +373,11 @@ import sys
 from pathlib import Path
 
 SVG_RE = re.compile(r"<svg\b([^>]*)>(.*?)</svg>", re.S)
+# Solid shapes drawn as HTML divs (e.g. the red bar in the square profile logos)
+RECT_RE = re.compile(
+    r'<div style="position: absolute; left: (-?[\d.]+)px; top: (-?[\d.]+)px; '
+    r'width: ([\d.]+)px; height: ([\d.]+)px; background: (#[0-9A-Fa-f]{3,8})">'
+)
 BOARD_RE = re.compile(
     r'<div style="position: relative; width: ([\d.]+)px; height: ([\d.]+)px; background: ([^;"]+)'
 )
@@ -426,10 +431,14 @@ def read(path: Path):
                 "inner": prefix_ids(inner, f"p{i}-"),
             }
         )
-    return (w, h, bg), pieces
+    rects = [
+        {"x": float(x), "y": float(y), "w": float(rw), "h": float(rh), "fill": fill}
+        for x, y, rw, rh, fill in RECT_RE.findall(html)
+    ]
+    return (w, h, bg), pieces, rects
 
 
-def build(pieces, box, bg=None, label="Auto VIT") -> str:
+def build(pieces, box, bg=None, label="Auto VIT", rects=()) -> str:
     x, y, w, h = box
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
@@ -442,11 +451,16 @@ def build(pieces, box, bg=None, label="Auto VIT") -> str:
             f'<svg x="{fmt(p["x"])}" y="{fmt(p["y"])}" width="{fmt(p["w"])}" height="{fmt(p["h"])}" '
             f'viewBox="{p["viewBox"]}" fill-rule="{p["fill_rule"]}" overflow="visible">{p["inner"]}</svg>'
         )
+    for r in rects:
+        out.append(
+            f'<rect x="{fmt(r["x"])}" y="{fmt(r["y"])}" width="{fmt(r["w"])}" height="{fmt(r["h"])}" fill="{r["fill"]}"/>'
+        )
     out.append("</svg>")
     return "\n".join(out) + "\n"
 
 
 def bbox(pieces, pad=0.0):
+    """Tight box around pieces (and rects, which have the same x/y/w/h keys)."""
     x0 = min(p["x"] for p in pieces) - pad
     y0 = min(p["y"] for p in pieces) - pad
     x1 = max(p["x"] + p["w"] for p in pieces) + pad
@@ -472,14 +486,14 @@ ELEMENT_NAMES = {"Mașină": "car", "AUTO": "word-auto", "VIT": "word-vit",
 def main(src: Path, dst: Path) -> None:
     dst.mkdir(parents=True, exist_ok=True)
     for name, out, mode in JOBS:
-        (w, h, bg), pieces = read(src / name)
+        (w, h, bg), pieces, rects = read(src / name)
         if mode == "board":
-            svg = build(pieces, (0, 0, w, h), bg=bg)
+            svg = build(pieces, (0, 0, w, h), bg=bg, rects=rects)
         else:
-            svg = build(pieces, bbox(pieces, pad=4))
+            svg = build(pieces, bbox(pieces + rects, pad=4), rects=rects)
         (dst / out).write_text(svg, encoding="utf-8")
-        print(f"{name} -> {out} ({len(pieces)} pieces)")
-    _, pieces = read(src / "Elemente.dc.html")
+        print(f"{name} -> {out} ({len(pieces)} pieces, {len(rects)} rects)")
+    _, pieces, _ = read(src / "Elemente.dc.html")
     for p in pieces:
         slug = ELEMENT_NAMES.get(p["label"], p["label"].lower().replace(" ", "-"))
         (dst / f"{slug}.svg").write_text(build([p], bbox([p]), label=p["label"]), encoding="utf-8")
@@ -497,7 +511,7 @@ python3 -I scripts/extract-logos.py ../src/logo public/brand
 ls -la public/brand
 ```
 Expected: 7 logo files + `car.svg`, `word-auto.svg`, `word-vit.svg`, `red-line.svg`, `tagline.svg`.
-- [ ] **Step 3: Visual check against the originals.** Start the original files' server in one terminal: `cd ../src/logo && python3 -I -m http.server 8000`. In another, from the repo root: `python3 -I -m http.server 8001 --directory public/brand`. Open side by side: `http://localhost:8000/LogoFaruri.dc.html` and `http://localhost:8001/logo-headlights.svg` (same for every pair). Expected: identical shapes, gradients and glow; nothing missing or clipped. If a glow is cut off, raise `pad=4` to `pad=40` for that job and re-run.
+- [ ] **Step 3: Visual check against the originals.** Serve the originals (`cd ../src/logo && python3 -I -m http.server 8000`), screenshot each artboard in headless Chrome, screenshot the extracted SVG placed at the same coordinates on the same background, and pixel-diff them (Pillow). Expected: the 5 logos are pixel-identical (max diff 0); the 2 square profile logos differ only by 1 px anti-aliasing on edges (~0.2% of pixels), because their pieces sit on fractional pixel positions. Also render a contact sheet of all 12 SVGs (`docs/screenshots/phase1-logos.png`). Note found during execution: the red bar in `PozaProfil*.dc.html` is an HTML `<div>`, not an SVG piece; the script converts such solid `<div>`s into `<rect>`s.
 - [ ] **Step 4: Commit**
 ```bash
 git add scripts/extract-logos.py public/brand
