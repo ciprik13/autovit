@@ -1,0 +1,2717 @@
+# Auto VIT Landing Page Implementation Plan
+
+> **For whoever executes this:** Use `subagent-driven-development` (recommended, if subagents are available) or `executing-plans` to implement task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Stop at every "CHECKPOINT" and wait for the owner's "OK" before continuing.** Explain each step in one or two sentences before running it.
+
+**Goal:** A one-page, two-language (RO/RU) landing site for Auto VIT that turns visitors into car-import requests (call, Viber, WhatsApp, Telegram, or a form delivered to Telegram).
+
+**Architecture:** Next.js App Router with `output: "export"` produces static HTML for `/ro/` and `/ru/`. All copy lives in `src/messages/{ro,ru}.json`, car cards in `content/cars.json`. The only server code is one Cloudflare Pages Function (`functions/api/request.ts`) that validates the form and forwards it to a Telegram bot. Pure logic (validation, links, locale, SEO data, contrast) lives in `src/lib/` and is unit-tested with Vitest; behaviour in the browser is tested with Playwright.
+
+**Tech Stack:** Next.js 15, React 19, TypeScript, Tailwind CSS 4, Vitest, Playwright + axe-core, Lighthouse CLI, ffmpeg, Cloudflare Pages + Pages Functions (wrangler).
+
+**Spec:** the owner's brief ("Prompt: Build the Auto VIT landing page") + the brainstorming answers below. Visual details come from `docs/design.md` (written in Phase 2); where `docs/design.md` and this plan disagree on looks, `docs/design.md` wins; on behaviour, this plan wins.
+
+## Global Constraints
+
+- Business: Auto VIT, "IMPORT AUTO", owner Vitalie Țurcanu. Imports from USA, Europe, South Korea, China.
+- Phone: `+373 68 519 822` → `tel:+37368519822`. Active messengers: Viber, WhatsApp, Telegram (all three).
+- Social: TikTok only → `https://www.tiktok.com/@autovit5`. No Instagram/Facebook.
+- Address: `str. Cucorilor 16/1, Chișinău` (comma-below ș). Map link: `https://www.google.com/maps/search/?api=1&query=str.%20Cucorilor%2016%2F1%2C%20Chi%C8%99in%C4%83u`.
+- Hours: RO `Lun–Vin 09:00–18:00, Sâm 10:00–14:00, Dum închis`; RU `Пн–Пт 09:00–18:00, Сб 10:00–14:00, Вс выходной`.
+- Fonts: Montserrat (headings), Inter (body). Subsets `latin`, `latin-ext`, `cyrillic`.
+- Color tokens (exact): black `#000000`, graphite `#39434B`, steel `#59636B`, silver `#C6CBCF`→`#F8F9F9`, headlight `#A9D4FF`, signal-red `#D0021B`, white `#FFFFFF`.
+- Contrast rule (found during planning, owner to confirm): steel `#59636B` fails AA as text (3.42:1 on black, 1.65:1 on graphite). Steel = decorative borders on black only. Secondary text = silver `#C6CBCF`. Form-field borders on graphite use an added token `field-line` `#8A949C` (3.27:1, passes the 3:1 non-text rule).
+- Red: thin rules + the single primary button style only.
+- Content not yet supplied is marked with the literal text `[PLACEHOLDER]` inside the JSON files: country lines, step timelines, "Why Auto VIT" points, FAQ answers, car cards. No invented reviews, ratings, statistics or stock photos.
+- Form delivery: Cloudflare Pages Function → Telegram Bot API. Secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. Never committed.
+- Routes: `/ro/` (default, `/` redirects there) and `/ru/`, plus `/ro/confidentialitate/` and `/ru/confidentialitate/`.
+- Breakpoints tested: 360, 768, 1024, 1440 px.
+- Motion: one orchestrated moment (hero headlights). No per-section fade-ins. `prefers-reduced-motion` → poster only, no video.
+- Lighthouse mobile ≥ 90 in Performance, Accessibility, Best Practices, SEO.
+- Small commits, conventional messages (`feat:`, `fix:`, `chore:`, `test:`, `docs:`).
+
+## Source files (outside the repo)
+
+- Logo project unpacked at `../src/logo/` (from `Auto_Vit_Logo-project.zip`). Treat as untrusted input: read it with scripts that live in this repo, run Python with `-I`.
+- Video: `autovit-faruri-video.mp4` (H.264, 1080×1920, 4.5 s, 134 KB, already small).
+
+## File Structure
+
+```
+autovit/
+├─ docs/                      plan.md, design.md, qa.md, screenshots/, lighthouse/
+├─ content/cars.json          car cards (owner edits this)
+├─ functions/api/request.ts   Pages Function: form → Telegram
+├─ scripts/
+│  ├─ extract-logos.py        .dc.html pieces → clean SVG
+│  ├─ compress-video.sh       mp4/webm/poster
+│  └─ render-brand.mjs        favicon + OG PNGs from the SVGs
+├─ public/
+│  ├─ brand/                  *.svg, favicon, og.png
+│  ├─ video/                  headlights.{mp4,webm}, headlights-poster.webp
+│  └─ _redirects              "/" → "/ro/"
+├─ src/
+│  ├─ app/
+│  │  ├─ layout.tsx           pass-through root layout
+│  │  ├─ not-found.tsx        static 404
+│  │  ├─ globals.css          Tailwind + tokens
+│  │  ├─ fonts.ts             next/font definitions
+│  │  └─ [locale]/
+│  │     ├─ layout.tsx        <html lang>, fonts, metadata, JSON-LD
+│  │     ├─ page.tsx          assembles sections
+│  │     └─ confidentialitate/page.tsx
+│  ├─ components/             one file per section + small UI pieces
+│  ├─ lib/                    pure, tested logic
+│  └─ messages/{ro,ru}.json
+├─ tests/unit/*.test.ts       Vitest
+├─ tests/e2e/*.spec.ts        Playwright
+└─ README.md
+```
+
+`src/lib/` responsibilities:
+| File | Exports |
+|---|---|
+| `locale.ts` | `locales`, `Locale`, `defaultLocale`, `isLocale(x)`, `switchLocaleHref(pathname, target)` |
+| `i18n.ts` | `getDictionary(locale): Dictionary`, `type Dictionary` |
+| `contact.ts` | `CONTACT` constant, `contactLinks(): ContactLinks` |
+| `contrast.ts` | `contrastRatio(fg, bg): number` |
+| `validate-request.ts` | `RequestInput`, `RequestErrors`, `ErrorCode`, `normalizePhone(s)`, `validateRequest(input)` |
+| `telegram.ts` | `escapeHtml(s)`, `formatTelegramMessage(input, locale)` |
+| `cars.ts` | `Car`, `parseCars(data)` |
+| `seo.ts` | `SITE_URL`, `localBusinessJsonLd()`, `alternates(locale, path)` |
+
+---
+
+# PHASE 1: Setup
+
+### Task 1: Scaffold the project
+
+**Files:** Create: whole Next.js skeleton, `next.config.ts`, `README.md`, `.gitignore` additions.
+
+- [ ] **Step 1: Create the app** inside the existing `autovit/` folder (it already has `.git` and `docs/`; create-next-app allows both)
+```bash
+cd autovit
+npx create-next-app@15 . --ts --tailwind --eslint --app --src-dir --import-alias "@/*" --use-npm --no-turbopack
+```
+- [ ] **Step 2: Static export config.** Replace `next.config.ts`:
+```ts
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  output: "export",
+  trailingSlash: true,
+  images: { unoptimized: true },
+};
+
+export default nextConfig;
+```
+- [ ] **Step 3: Ignore secrets and local outputs.** Append to `.gitignore`:
+```
+.dev.vars
+.wrangler/
+/out/
+/test-results/
+/playwright-report/
+```
+- [ ] **Step 4: Verify the build** — Run: `npm run build` — Expected: finishes and creates `out/index.html`.
+- [ ] **Step 5: Write `README.md`**
+````md
+# Auto VIT landing page
+
+Static Next.js site (RO/RU) deployed on Cloudflare Pages.
+
+## Run locally
+```bash
+npm install
+npm run dev          # http://localhost:3000/ro/
+```
+The form endpoint only works with `npm run preview` (see below).
+
+## Build and preview with the form function
+```bash
+npm run build
+npm run preview      # wrangler pages dev out → http://localhost:8788/ro/
+```
+Put local secrets in `.dev.vars` (never commit it):
+```
+TELEGRAM_BOT_TOKEN=...
+TELEGRAM_CHAT_ID=...
+```
+
+## Tests
+```bash
+npm test             # unit tests (Vitest)
+npm run test:e2e     # browser tests (Playwright, needs `npm run build` first)
+```
+
+## Edit content
+- Texts: `src/messages/ro.json`, `src/messages/ru.json`. Search for `[PLACEHOLDER]`.
+- Cars: `content/cars.json`. Put photos in `public/cars/` as `.webp`.
+
+## Deploy
+See "Deploy" section (filled in Phase 8).
+````
+- [ ] **Step 6: Commit**
+```bash
+git add -A
+git commit -m "chore: scaffold Next.js static export project"
+```
+
+### Task 2: Unit tests, color tokens, fonts, token preview page
+
+**Files:**
+- Create: `vitest.config.ts`, `src/lib/contrast.ts`, `tests/unit/contrast.test.ts`, `src/app/fonts.ts`
+- Modify: `src/app/globals.css`, `src/app/layout.tsx`, `src/app/page.tsx` (temporary token preview, removed in Task 7), `package.json` scripts
+
+**Interfaces:** Produces `contrastRatio(fg: string, bg: string): number`; Tailwind classes `bg-black bg-graphite text-silver text-headlight bg-signal-red border-steel border-field-line font-heading font-body`.
+
+- [ ] **Step 1: Install Vitest**
+```bash
+npm i -D vitest
+```
+`vitest.config.ts`:
+```ts
+import { defineConfig } from "vitest/config";
+import path from "node:path";
+
+export default defineConfig({
+  resolve: { alias: { "@": path.resolve(__dirname, "src") } },
+  test: { include: ["tests/unit/**/*.test.ts"], environment: "node" },
+});
+```
+Add to `package.json` `"scripts"`: `"test": "vitest run"`, `"test:watch": "vitest"`.
+
+- [ ] **Step 2: Write the failing test** `tests/unit/contrast.test.ts`
+```ts
+import { describe, expect, it } from "vitest";
+import { contrastRatio } from "@/lib/contrast";
+
+const AA_TEXT = 4.5;
+const AA_NON_TEXT = 3;
+
+describe("contrastRatio", () => {
+  it("is 21 for white on black", () => {
+    expect(contrastRatio("#FFFFFF", "#000000")).toBeCloseTo(21, 1);
+  });
+  it("is symmetric", () => {
+    expect(contrastRatio("#000000", "#FFFFFF")).toBeCloseTo(21, 1);
+  });
+});
+
+describe("Auto VIT token pairs used for text", () => {
+  const textPairs: [string, string, string][] = [
+    ["white on black", "#FFFFFF", "#000000"],
+    ["silver on black", "#C6CBCF", "#000000"],
+    ["headlight on black", "#A9D4FF", "#000000"],
+    ["white on graphite", "#FFFFFF", "#39434B"],
+    ["silver on graphite", "#C6CBCF", "#39434B"],
+    ["headlight on graphite", "#A9D4FF", "#39434B"],
+    ["white on signal-red (button)", "#FFFFFF", "#D0021B"],
+  ];
+  it.each(textPairs)("%s passes AA (4.5:1)", (_n, fg, bg) => {
+    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  it("steel is NOT allowed as text (documents the rule)", () => {
+    expect(contrastRatio("#59636B", "#000000")).toBeLessThan(AA_TEXT);
+  });
+});
+
+describe("Auto VIT non-text pairs (borders, focus ring)", () => {
+  const pairs: [string, string, string][] = [
+    ["field-line on graphite", "#8A949C", "#39434B"],
+    ["headlight focus ring on black", "#A9D4FF", "#000000"],
+    ["headlight focus ring on graphite", "#A9D4FF", "#39434B"],
+    ["steel border on black", "#59636B", "#000000"],
+  ];
+  it.each(pairs)("%s passes 3:1", (_n, fg, bg) => {
+    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_NON_TEXT);
+  });
+});
+```
+- [ ] **Step 3: Run it to see it fail** — Run: `npm test` — Expected: FAIL, cannot resolve `@/lib/contrast`.
+- [ ] **Step 4: Implement** `src/lib/contrast.ts`
+```ts
+function channel(v: number): number {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function luminance(hex: string): number {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+/** WCAG 2.x contrast ratio between two hex colors (1 to 21). */
+export function contrastRatio(fg: string, bg: string): number {
+  const a = luminance(fg);
+  const b = luminance(bg);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+```
+- [ ] **Step 5: Run tests** — `npm test` — Expected: PASS (all).
+- [ ] **Step 6: Fonts** `src/app/fonts.ts`
+```ts
+import { Inter, Montserrat } from "next/font/google";
+
+export const montserrat = Montserrat({
+  subsets: ["latin", "latin-ext", "cyrillic"],
+  weight: ["500", "600", "700"],
+  variable: "--font-montserrat",
+  display: "swap",
+});
+
+export const inter = Inter({
+  subsets: ["latin", "latin-ext", "cyrillic"],
+  variable: "--font-inter",
+  display: "swap",
+});
+```
+- [ ] **Step 7: Tokens.** Replace `src/app/globals.css`:
+```css
+@import "tailwindcss";
+
+@theme inline {
+  --color-black: #000000;
+  --color-graphite: #39434b;
+  --color-steel: #59636b;
+  --color-field-line: #8a949c;
+  --color-silver: #c6cbcf;
+  --color-silver-light: #f8f9f9;
+  --color-headlight: #a9d4ff;
+  --color-signal-red: #d0021b;
+  --color-white: #ffffff;
+
+  --font-heading: var(--font-montserrat), Arial, sans-serif;
+  --font-body: var(--font-inter), Arial, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem; /* sticky header height */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-headlight);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.text-metal {
+  background: linear-gradient(180deg, var(--color-silver-light), var(--color-silver));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+```
+- [ ] **Step 8: Temporary token page.** `src/app/layout.tsx`:
+```tsx
+import "./globals.css";
+import { inter, montserrat } from "./fonts";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="ro" className={`${montserrat.variable} ${inter.variable}`}>
+      <body className="bg-black font-body text-white antialiased">{children}</body>
+    </html>
+  );
+}
+```
+`src/app/page.tsx`:
+```tsx
+const swatches = [
+  ["black", "bg-black border border-steel"],
+  ["graphite", "bg-graphite"],
+  ["steel", "bg-steel"],
+  ["field-line", "bg-field-line"],
+  ["silver", "bg-silver"],
+  ["headlight", "bg-headlight"],
+  ["signal-red", "bg-signal-red"],
+  ["white", "bg-white"],
+];
+
+export default function TokenPreview() {
+  return (
+    <main className="mx-auto max-w-3xl p-8">
+      <h1 className="font-heading text-metal text-4xl font-bold tracking-[0.2em]">AUTO VIT</h1>
+      <p className="mt-4 text-silver">Ș ț ă î â — Привет, автомобиль из США.</p>
+      <ul className="mt-8 grid grid-cols-4 gap-4">
+        {swatches.map(([name, cls]) => (
+          <li key={name}>
+            <div className={`h-16 rounded ${cls}`} />
+            <p className="mt-2 text-sm text-silver">{name}</p>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+```
+- [ ] **Step 9: Verify** — Run: `npm run dev`, open `http://localhost:3000/`. Expected: dark page, silver heading in Montserrat, Romanian and Cyrillic characters render in Inter, 8 swatches. Then `npm run lint && npm run build` — Expected: no errors.
+- [ ] **Step 10: Commit**
+```bash
+git add -A
+git commit -m "feat: add color tokens, fonts and contrast tests"
+```
+
+### Task 3: Extract the logos to clean SVG
+
+**Files:** Create: `scripts/extract-logos.py`, `public/brand/*.svg`, `tests/e2e/` not needed yet (visual check is manual with screenshots).
+
+Each `.dc.html` file holds 1–7 `<svg>` pieces absolutely positioned on an artboard (1254×1254, 1080×1080, 1254×1020 or 363×212). The script merges them into one SVG: each piece becomes a nested `<svg x y width height viewBox>` so nothing is redrawn. Gradient/filter IDs are prefixed per piece to avoid collisions.
+
+- [ ] **Step 1: Write the script** `scripts/extract-logos.py`
+```python
+#!/usr/bin/env python3
+"""Merge the positioned <svg> pieces of Auto VIT .dc.html files into clean SVG files.
+
+Usage: python3 -I scripts/extract-logos.py SRC_DIR OUT_DIR
+"""
+import re
+import sys
+from pathlib import Path
+
+SVG_RE = re.compile(r"<svg\b([^>]*)>(.*?)</svg>", re.S)
+BOARD_RE = re.compile(
+    r'<div style="position: relative; width: ([\d.]+)px; height: ([\d.]+)px; background: ([^;"]+)'
+)
+
+
+def attr(attrs: str, name: str):
+    m = re.search(rf'\b{name}="([^"]*)"', attrs)
+    return m.group(1) if m else None
+
+
+def px(style: str, prop: str) -> float:
+    m = re.search(rf"(?<![-\w]){prop}:\s*(-?[\d.]+)px", style)
+    if not m:
+        raise ValueError(f"missing {prop} in style: {style}")
+    return float(m.group(1))
+
+
+def fmt(n: float) -> str:
+    return f"{n:.2f}".rstrip("0").rstrip(".")
+
+
+def prefix_ids(svg_inner: str, pre: str) -> str:
+    for id_ in set(re.findall(r'\bid="([^"]+)"', svg_inner)):
+        svg_inner = (
+            svg_inner.replace(f'id="{id_}"', f'id="{pre}{id_}"')
+            .replace(f"url(#{id_})", f"url(#{pre}{id_})")
+            .replace(f'href="#{id_}"', f'href="#{pre}{id_}"')
+        )
+    return svg_inner
+
+
+def read(path: Path):
+    html = path.read_text(encoding="utf-8")
+    board = BOARD_RE.search(html)
+    if not board:
+        raise ValueError(f"{path.name}: artboard div not found")
+    w, h, bg = float(board.group(1)), float(board.group(2)), board.group(3).strip()
+    pieces = []
+    for i, m in enumerate(SVG_RE.finditer(html)):
+        attrs, inner = m.group(1), m.group(2)
+        style = attr(attrs, "style") or ""
+        pieces.append(
+            {
+                "label": attr(attrs, "aria-label") or f"piece-{i}",
+                "viewBox": attr(attrs, "viewBox"),
+                "fill_rule": attr(attrs, "fill-rule") or "nonzero",
+                "x": px(style, "left"),
+                "y": px(style, "top"),
+                "w": px(style, "width"),
+                "h": px(style, "height"),
+                "inner": prefix_ids(inner, f"p{i}-"),
+            }
+        )
+    return (w, h, bg), pieces
+
+
+def build(pieces, box, bg=None, label="Auto VIT") -> str:
+    x, y, w, h = box
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'viewBox="{fmt(x)} {fmt(y)} {fmt(w)} {fmt(h)}" role="img" aria-label="{label}">'
+    ]
+    if bg:
+        out.append(f'<rect x="{fmt(x)}" y="{fmt(y)}" width="{fmt(w)}" height="{fmt(h)}" fill="{bg}"/>')
+    for p in pieces:
+        out.append(
+            f'<svg x="{fmt(p["x"])}" y="{fmt(p["y"])}" width="{fmt(p["w"])}" height="{fmt(p["h"])}" '
+            f'viewBox="{p["viewBox"]}" fill-rule="{p["fill_rule"]}" overflow="visible">{p["inner"]}</svg>'
+        )
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
+
+def bbox(pieces, pad=0.0):
+    x0 = min(p["x"] for p in pieces) - pad
+    y0 = min(p["y"] for p in pieces) - pad
+    x1 = max(p["x"] + p["w"] for p in pieces) + pad
+    y1 = max(p["y"] + p["h"] for p in pieces) + pad
+    return (x0, y0, x1 - x0, y1 - y0)
+
+
+# (source file, output file, mode) — "crop": tight box, transparent; "board": full artboard with background
+JOBS = [
+    ("PlatInchis.dc.html", "logo-dark.svg", "crop"),
+    ("PlatDeschis.dc.html", "logo-light.svg", "crop"),
+    ("Main.dc.html", "logo-silver.svg", "crop"),
+    ("VitMetalic.dc.html", "logo-silver-vit.svg", "crop"),
+    ("LogoFaruri.dc.html", "logo-headlights.svg", "crop"),
+    ("PozaProfil.dc.html", "profile.svg", "board"),
+    ("PozaProfilFaruri.dc.html", "profile-headlights.svg", "board"),
+]
+
+ELEMENT_NAMES = {"Mașină": "car", "AUTO": "word-auto", "VIT": "word-vit",
+                 "Linie roșie": "red-line", "IMPORT AUTO": "tagline"}
+
+
+def main(src: Path, dst: Path) -> None:
+    dst.mkdir(parents=True, exist_ok=True)
+    for name, out, mode in JOBS:
+        (w, h, bg), pieces = read(src / name)
+        if mode == "board":
+            svg = build(pieces, (0, 0, w, h), bg=bg)
+        else:
+            svg = build(pieces, bbox(pieces, pad=4))
+        (dst / out).write_text(svg, encoding="utf-8")
+        print(f"{name} -> {out} ({len(pieces)} pieces)")
+    _, pieces = read(src / "Elemente.dc.html")
+    for p in pieces:
+        slug = ELEMENT_NAMES.get(p["label"], p["label"].lower().replace(" ", "-"))
+        (dst / f"{slug}.svg").write_text(build([p], bbox([p]), label=p["label"]), encoding="utf-8")
+        print(f"Elemente.dc.html [{p['label']}] -> {slug}.svg")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    main(Path(sys.argv[1]), Path(sys.argv[2]))
+```
+- [ ] **Step 2: Run it**
+```bash
+python3 -I scripts/extract-logos.py ../src/logo public/brand
+ls -la public/brand
+```
+Expected: 7 logo files + `car.svg`, `word-auto.svg`, `word-vit.svg`, `red-line.svg`, `tagline.svg`.
+- [ ] **Step 3: Visual check against the originals.** Start the original files' server in one terminal: `cd ../src/logo && python3 -I -m http.server 8000`. In another, from the repo root: `python3 -I -m http.server 8001 --directory public/brand`. Open side by side: `http://localhost:8000/LogoFaruri.dc.html` and `http://localhost:8001/logo-headlights.svg` (same for every pair). Expected: identical shapes, gradients and glow; nothing missing or clipped. If a glow is cut off, raise `pad=4` to `pad=40` for that job and re-run.
+- [ ] **Step 4: Commit**
+```bash
+git add scripts/extract-logos.py public/brand
+git commit -m "feat: extract logo SVGs from the logo project"
+```
+
+### Task 4: Compress the hero video and make the poster
+
+**Files:** Create: `scripts/compress-video.sh`, `public/video/headlights.mp4`, `public/video/headlights.webm`, `public/video/headlights-poster.webp`.
+
+- [ ] **Step 1: Script** `scripts/compress-video.sh`
+```bash
+#!/usr/bin/env bash
+# Usage: scripts/compress-video.sh path/to/autovit-faruri-video.mp4
+set -euo pipefail
+IN="$1"
+OUT=public/video
+mkdir -p "$OUT"
+
+# H.264, no audio, 720x1280, fast start for streaming
+ffmpeg -y -i "$IN" -an -vf "scale=720:1280" -c:v libx264 -preset veryfast -crf 24 \
+  -pix_fmt yuv420p -movflags +faststart "$OUT/headlights.mp4"
+
+# VP9 WebM, no audio
+ffmpeg -y -i "$IN" -an -vf "scale=720:1280" -c:v libvpx-vp9 -crf 34 -b:v 0 -row-mt 1 \
+  "$OUT/headlights.webm"
+
+# Poster = last frame (headlights on)
+ffmpeg -y -sseof -0.1 -i "$IN" -frames:v 1 -vf "scale=720:1280" -c:v libwebp -quality 82 \
+  "$OUT/headlights-poster.webp"
+
+ls -lh "$OUT"
+```
+- [ ] **Step 2: Run** — `chmod +x scripts/compress-video.sh && scripts/compress-video.sh ~/Downloads/autovit-faruri-video.mp4` — Expected: three files, each MP4/WebM well under 1.5 MB (source is 134 KB). Run `ffprobe -v error -show_streams public/video/headlights.mp4 | grep codec_type` — Expected: only `codec_type=video`.
+- [ ] **Step 3: Check the poster** — open `public/video/headlights-poster.webp`. Expected: logo with headlights on, not a black frame. If black, change `-sseof -0.1` to `-sseof -0.3`.
+- [ ] **Step 4: Commit**
+```bash
+git add scripts/compress-video.sh public/video
+git commit -m "feat: add web versions of the headlights video and poster"
+```
+
+**CHECKPOINT — Phase 1.** Show: `npm run dev` token page screenshot, `ls -lh public/brand public/video`, `npm test` output. Wait for "OK".
+
+---
+
+# PHASE 2: Design plan
+
+### Task 5: Write `docs/design.md`
+
+**Files:** Create: `docs/design.md`.
+
+- [ ] **Step 1:** Load the design skill (the "ultimate design skill" if installed; otherwise `frontend-design`).
+- [ ] **Step 2:** Write `docs/design.md` with these sections (each filled in, no empty headings):
+  1. **Concept** — "a car in a dark garage, lights turning on"; what is premium-calm and what is forbidden (list from the brief's "Things to avoid").
+  2. **Color usage** — the token table from Global Constraints, where each token is used, the contrast results from `npm test` output, the steel/field-line rule.
+  3. **Type scale** — Montserrat sizes/weights/letter-spacing for h1–h3 at 360 and 1440; Inter body 16–18 px, line-height 1.6, `max-w-[65ch]`.
+  4. **Spacing & grid** — container widths, section vertical rhythm, the 4 breakpoints.
+  5. **The one motion moment** — hero sequence (poster shown → video plays once → ends on the lit logo; glow spills onto the page with a radial `headlight` gradient at low opacity), reduced-motion behaviour.
+  6. **ASCII wireframes** — full page at 1440 and at 360, every section from Header to Footer, showing where CTAs sit.
+  7. **Per-section layout notes** — how each section avoids "identical card grid": e.g. countries as a 2×2 list with large country names, steps as a vertical line with numbers, cars as a horizontal scroll on mobile, FAQ as `<details>`.
+  8. **Review against the brief** — a checklist of every brief rule with ✓/✗.
+- [ ] **Step 3: Commit** — `git add docs/design.md && git commit -m "docs: add design plan and wireframes"`
+
+**CHECKPOINT — Phase 2.** Show `docs/design.md`. Wait for "OK". Apply any change the owner asks for before Phase 3.
+
+---
+
+# PHASE 3: Header + Hero
+
+### Task 6: Locale helpers
+
+**Files:** Create: `src/lib/locale.ts`, `tests/unit/locale.test.ts`.
+
+**Interfaces:** Produces `locales: readonly ["ro","ru"]`, `type Locale`, `defaultLocale: "ro"`, `isLocale(v: string): v is Locale`, `switchLocaleHref(pathname: string, target: Locale): string`.
+
+- [ ] **Step 1: Failing test** `tests/unit/locale.test.ts`
+```ts
+import { describe, expect, it } from "vitest";
+import { isLocale, switchLocaleHref } from "@/lib/locale";
+
+describe("isLocale", () => {
+  it("accepts ro and ru", () => {
+    expect(isLocale("ro")).toBe(true);
+    expect(isLocale("ru")).toBe(true);
+  });
+  it("rejects anything else", () => {
+    expect(isLocale("en")).toBe(false);
+    expect(isLocale("")).toBe(false);
+  });
+});
+
+describe("switchLocaleHref", () => {
+  it("swaps the home page", () => {
+    expect(switchLocaleHref("/ro/", "ru")).toBe("/ru/");
+  });
+  it("keeps the rest of the path", () => {
+    expect(switchLocaleHref("/ru/confidentialitate/", "ro")).toBe("/ro/confidentialitate/");
+  });
+  it("handles a path without trailing slash", () => {
+    expect(switchLocaleHref("/ro", "ru")).toBe("/ru/");
+  });
+  it("falls back to the target home for unknown paths", () => {
+    expect(switchLocaleHref("/", "ru")).toBe("/ru/");
+  });
+});
+```
+- [ ] **Step 2:** `npm test` — Expected: FAIL (module missing).
+- [ ] **Step 3: Implement** `src/lib/locale.ts`
+```ts
+export const locales = ["ro", "ru"] as const;
+export type Locale = (typeof locales)[number];
+export const defaultLocale: Locale = "ro";
+
+export function isLocale(value: string): value is Locale {
+  return (locales as readonly string[]).includes(value);
+}
+
+/** "/ro/confidentialitate/" + "ru" -> "/ru/confidentialitate/" */
+export function switchLocaleHref(pathname: string, target: Locale): string {
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length === 0 || !isLocale(parts[0])) return `/${target}/`;
+  parts[0] = target;
+  return `/${parts.join("/")}/`;
+}
+```
+- [ ] **Step 4:** `npm test` — Expected: PASS.
+- [ ] **Step 5:** `git add src/lib/locale.ts tests/unit/locale.test.ts && git commit -m "feat: add locale helpers"`
+
+### Task 7: Dictionaries and locale routes
+
+**Files:**
+- Create: `src/messages/ro.json`, `src/messages/ru.json` (copy of ro.json for now; translated in Task 17), `src/lib/i18n.ts`, `tests/unit/i18n.test.ts`, `src/app/[locale]/layout.tsx`, `src/app/[locale]/page.tsx`, `src/app/not-found.tsx`, `public/_redirects`
+- Modify: `src/app/layout.tsx` (pass-through), Delete: `src/app/page.tsx` (token preview)
+
+**Interfaces:** Produces `getDictionary(locale: Locale): Dictionary`, `type Dictionary = typeof ro`.
+
+- [ ] **Step 1: Write `src/messages/ro.json`**
+```json
+{
+  "meta": {
+    "title": "Auto VIT — import auto la comandă din SUA, Europa, Coreea de Sud și China",
+    "description": "Aducem în Moldova mașina pe care o vrei, din SUA, Europa, Coreea de Sud sau China. Ne ocupăm de cumpărare, transport, vămuire și înmatriculare."
+  },
+  "skipLink": "Sari la conținut",
+  "nav": {
+    "label": "Navigare principală",
+    "import": "Import",
+    "how": "Cum lucrăm",
+    "cars": "Mașini",
+    "faq": "Întrebări",
+    "contact": "Contact",
+    "openMenu": "Deschide meniul",
+    "closeMenu": "Închide meniul",
+    "language": "Limba site-ului"
+  },
+  "actions": {
+    "call": "Sună acum",
+    "quote": "Cere o ofertă",
+    "send": "Trimite cererea",
+    "sending": "Se trimite…"
+  },
+  "hero": {
+    "title": "Mașina pe care o vrei, adusă din străinătate",
+    "lead": "Găsim, cumpărăm și aducem mașina din SUA, Europa, Coreea de Sud sau China. Tu primești cheile în Moldova.",
+    "videoLabel": "Logo Auto VIT cu farurile aprinzându-se"
+  },
+  "import": {
+    "title": "De unde aducem",
+    "countries": [
+      { "id": "usa", "name": "SUA", "text": "[PLACEHOLDER] Licitații și dealeri; modele populare." },
+      { "id": "europe", "name": "Europa", "text": "[PLACEHOLDER] Dealeri și licitații; modele populare." },
+      { "id": "korea", "name": "Coreea de Sud", "text": "[PLACEHOLDER] Dealeri și licitații; modele populare." },
+      { "id": "china", "name": "China", "text": "[PLACEHOLDER] Dealeri; modele populare." }
+    ]
+  },
+  "how": {
+    "title": "Cum lucrăm",
+    "steps": [
+      { "title": "Cererea și bugetul", "text": "Ne spui ce mașină vrei și cât vrei să cheltui.", "time": "[PLACEHOLDER] termen" },
+      { "title": "Căutare și selecție", "text": "Căutăm variante potrivite și ți le arătăm înainte de cumpărare.", "time": "[PLACEHOLDER] termen" },
+      { "title": "Cumpărare sau licitație", "text": "Cumpărăm mașina aleasă de la dealer sau la licitație.", "time": "[PLACEHOLDER] termen" },
+      { "title": "Transport", "text": "Organizăm transportul până în Moldova.", "time": "[PLACEHOLDER] termen" },
+      { "title": "Vămuire", "text": "Ne ocupăm de actele vamale și de plata taxelor.", "time": "[PLACEHOLDER] termen" },
+      { "title": "Predare în Moldova", "text": "Primești mașina și actele, gata de înmatriculare.", "time": "[PLACEHOLDER] termen" }
+    ]
+  },
+  "cars": {
+    "title": "Mașini aduse și disponibile",
+    "priceOnRequest": "Preț la cerere",
+    "year": "An",
+    "origin": "Origine",
+    "status": { "available": "Disponibilă acum", "delivered": "Adusă pentru client" },
+    "askAbout": "Întreabă de această mașină"
+  },
+  "countryNames": { "usa": "SUA", "europe": "Europa", "korea": "Coreea de Sud", "china": "China", "any": "Oricare" },
+  "why": {
+    "title": "De ce Auto VIT",
+    "points": [
+      { "title": "[PLACEHOLDER] Costuri transparente", "text": "[PLACEHOLDER] Vezi fiecare cost înainte de cumpărare." },
+      { "title": "[PLACEHOLDER] Vămuire și înmatriculare", "text": "[PLACEHOLDER] Ne ocupăm de acte până la numere." },
+      { "title": "[PLACEHOLDER] O singură persoană de contact", "text": "[PLACEHOLDER] Vorbești direct cu Vitalie, de la cerere la predare." },
+      { "title": "[PLACEHOLDER] Patru piețe", "text": "[PLACEHOLDER] Alegem piața unde mașina ta e mai avantajoasă." }
+    ]
+  },
+  "form": {
+    "title": "Trimite o cerere",
+    "lead": "Completează formularul și te sunăm înapoi în orele de lucru.",
+    "fields": {
+      "name": "Nume",
+      "phone": "Telefon",
+      "car": "Marca și modelul dorit",
+      "budget": "Buget",
+      "country": "Țara de origine (opțional)",
+      "message": "Mesaj (opțional)"
+    },
+    "hints": { "phone": "De exemplu: +373 68 519 822", "budget": "De exemplu: 15 000 €" },
+    "errors": {
+      "required": "Completează acest câmp.",
+      "tooShort": "Textul este prea scurt.",
+      "tooLong": "Textul este prea lung.",
+      "invalidPhone": "Scrie un număr de telefon valid, de exemplu +373 68 519 822.",
+      "invalidCountry": "Alege o țară din listă."
+    },
+    "errorSummary": "Verifică câmpurile marcate.",
+    "success": "Cererea a fost trimisă. Te contactăm în curând.",
+    "failure": "Cererea nu a fost trimisă. Încearcă din nou sau sună la +373 68 519 822."
+  },
+  "faq": {
+    "title": "Întrebări frecvente",
+    "items": [
+      { "q": "Cât costă importul unei mașini?", "a": "[PLACEHOLDER]" },
+      { "q": "Cât durează până primesc mașina?", "a": "[PLACEHOLDER]" },
+      { "q": "Ce documente sunt necesare?", "a": "[PLACEHOLDER]" },
+      { "q": "Cum se face plata?", "a": "[PLACEHOLDER]" },
+      { "q": "Mașina are garanție?", "a": "[PLACEHOLDER]" },
+      { "q": "Ce se întâmplă dacă mașina ajunge avariată?", "a": "[PLACEHOLDER]" }
+    ]
+  },
+  "contact": {
+    "title": "Contact",
+    "phone": "Telefon",
+    "address": "Adresa",
+    "addressValue": "str. Cucorilor 16/1, Chișinău",
+    "hours": "Program",
+    "hoursValue": ["Lun–Vin 09:00–18:00", "Sâm 10:00–14:00", "Dum închis"],
+    "map": "Deschide pe hartă",
+    "writeOn": "Scrie-ne pe"
+  },
+  "footer": {
+    "rights": "© 2026 Auto VIT",
+    "privacy": "Politica de confidențialitate"
+  },
+  "privacy": {
+    "title": "Politica de confidențialitate",
+    "body": "[PLACEHOLDER] Textul politicii de confidențialitate: ce date colectează formularul (nume, telefon, mașina dorită, buget, mesaj), în ce scop și cât timp le păstrăm."
+  }
+}
+```
+`cp src/messages/ro.json src/messages/ru.json` (translated in Task 17).
+- [ ] **Step 2: Failing test** `tests/unit/i18n.test.ts`
+```ts
+import { describe, expect, it } from "vitest";
+import ro from "@/messages/ro.json";
+import ru from "@/messages/ru.json";
+import { getDictionary } from "@/lib/i18n";
+
+function keyPaths(obj: unknown, prefix = ""): string[] {
+  if (Array.isArray(obj)) return obj.flatMap((v, i) => keyPaths(v, `${prefix}[${i}]`));
+  if (obj && typeof obj === "object")
+    return Object.entries(obj).flatMap(([k, v]) => keyPaths(v, prefix ? `${prefix}.${k}` : k));
+  return [prefix];
+}
+
+describe("dictionaries", () => {
+  it("ru has exactly the same keys as ro", () => {
+    expect(keyPaths(ru).sort()).toEqual(keyPaths(ro).sort());
+  });
+  it("getDictionary returns the right language", () => {
+    expect(getDictionary("ro")).toBe(ro);
+    expect(getDictionary("ru")).toBe(ru);
+  });
+});
+```
+- [ ] **Step 3:** `npm test` — Expected: FAIL (`@/lib/i18n` missing).
+- [ ] **Step 4: Implement** `src/lib/i18n.ts`
+```ts
+import ro from "@/messages/ro.json";
+import ru from "@/messages/ru.json";
+import type { Locale } from "./locale";
+
+export type Dictionary = typeof ro;
+
+const dictionaries: Record<Locale, Dictionary> = { ro, ru };
+
+export function getDictionary(locale: Locale): Dictionary {
+  return dictionaries[locale];
+}
+```
+- [ ] **Step 5:** `npm test` — Expected: PASS.
+- [ ] **Step 6: Layouts and routes.** `src/app/layout.tsx` (pass-through; `<html>` lives in the locale layout):
+```tsx
+import "./globals.css";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return children;
+}
+```
+`src/app/[locale]/layout.tsx`:
+```tsx
+import { notFound } from "next/navigation";
+import { inter, montserrat } from "../fonts";
+import { isLocale, locales } from "@/lib/locale";
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return locales.map((locale) => ({ locale }));
+}
+
+export default async function LocaleLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+  return (
+    <html lang={locale} className={`${montserrat.variable} ${inter.variable}`}>
+      <body className="bg-black font-body text-white antialiased">{children}</body>
+    </html>
+  );
+}
+```
+`src/app/[locale]/page.tsx` (sections are added in later tasks):
+```tsx
+import { getDictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/locale";
+
+export default async function Home({ params }: { params: Promise<{ locale: Locale }> }) {
+  const { locale } = await params;
+  const t = getDictionary(locale);
+  return (
+    <main id="main">
+      <h1 className="font-heading text-4xl">{t.hero.title}</h1>
+    </main>
+  );
+}
+```
+`src/app/not-found.tsx`:
+```tsx
+import "./globals.css";
+
+export default function NotFound() {
+  return (
+    <html lang="ro">
+      <body className="grid min-h-screen place-items-center bg-black text-white">
+        <p>
+          Pagina nu există. <a className="text-headlight underline" href="/ro/">Înapoi la Auto VIT</a>
+        </p>
+      </body>
+    </html>
+  );
+}
+```
+`public/_redirects`:
+```
+/  /ro/  302
+```
+Delete the token preview: `git rm src/app/page.tsx`.
+- [ ] **Step 7: Verify** — `npm run build && ls out out/ro out/ru` — Expected: `out/ro/index.html`, `out/ru/index.html`, `out/_redirects`. `npm run dev` → `http://localhost:3000/ro/` shows the headline.
+- [ ] **Step 8:** `git add -A && git commit -m "feat: add RO/RU routes and dictionaries"`
+
+### Task 8: Contact links
+
+**Files:** Create: `src/lib/contact.ts`, `tests/unit/contact.test.ts`.
+
+**Interfaces:** Produces `CONTACT` (`phoneDisplay`, `phoneE164`, `tiktok`, `mapsQuery`) and `contactLinks(): { tel; viber; whatsapp; telegram; tiktok; map }` (all strings).
+
+- [ ] **Step 1: Failing test**
+```ts
+import { describe, expect, it } from "vitest";
+import { CONTACT, contactLinks } from "@/lib/contact";
+
+describe("contactLinks", () => {
+  const l = contactLinks();
+  it("builds the phone link", () => expect(l.tel).toBe("tel:+37368519822"));
+  it("builds the Viber link", () => expect(l.viber).toBe("viber://chat?number=%2B37368519822"));
+  it("builds the WhatsApp link", () => expect(l.whatsapp).toBe("https://wa.me/37368519822"));
+  it("builds the Telegram link", () => expect(l.telegram).toBe("https://t.me/+37368519822"));
+  it("uses the TikTok profile", () => expect(l.tiktok).toBe("https://www.tiktok.com/@autovit5"));
+  it("builds the map search link with ș and ă encoded", () =>
+    expect(l.map).toBe(
+      "https://www.google.com/maps/search/?api=1&query=str.%20Cucorilor%2016%2F1%2C%20Chi%C8%99in%C4%83u",
+    ));
+  it("shows the phone in readable form", () => expect(CONTACT.phoneDisplay).toBe("+373 68 519 822"));
+});
+```
+- [ ] **Step 2:** `npm test` — Expected: FAIL.
+- [ ] **Step 3: Implement** `src/lib/contact.ts`
+```ts
+export const CONTACT = {
+  phoneDisplay: "+373 68 519 822",
+  phoneE164: "+37368519822",
+  tiktok: "https://www.tiktok.com/@autovit5",
+  mapsQuery: "str. Cucorilor 16/1, Chișinău",
+} as const;
+
+export type ContactLinks = {
+  tel: string;
+  viber: string;
+  whatsapp: string;
+  telegram: string;
+  tiktok: string;
+  map: string;
+};
+
+export function contactLinks(): ContactLinks {
+  const digits = CONTACT.phoneE164.replace("+", "");
+  return {
+    tel: `tel:${CONTACT.phoneE164}`,
+    viber: `viber://chat?number=${encodeURIComponent(CONTACT.phoneE164)}`,
+    whatsapp: `https://wa.me/${digits}`,
+    telegram: `https://t.me/${CONTACT.phoneE164}`,
+    tiktok: CONTACT.tiktok,
+    map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CONTACT.mapsQuery)}`,
+  };
+}
+```
+- [ ] **Step 4:** `npm test` — Expected: PASS. Then manually confirm on a phone (Phase 3 checkpoint): Viber and Telegram links open a chat with the number. Telegram's `t.me/+<phone>` works only if Vitalie's privacy setting allows finding him by number; if it fails, ask the owner for his `@username` and use `https://t.me/<username>`.
+- [ ] **Step 5:** `git add src/lib/contact.ts tests/unit/contact.test.ts && git commit -m "feat: add contact link builders"`
+
+### Task 9: Header (skip link, nav, language switch, call button, mobile menu)
+
+**Files:** Create: `src/components/SkipLink.tsx`, `src/components/Header.tsx`, `src/components/LanguageSwitch.tsx`, `src/components/Logo.tsx`. Modify: `src/app/[locale]/page.tsx`.
+
+**Interfaces:** `Header({ locale: Locale; t: Dictionary })` (client component). `LanguageSwitch({ locale: Locale; label: string })`. `Logo({ className?: string; label?: string })` renders `/brand/logo-dark.svg`.
+
+- [ ] **Step 1: `src/components/SkipLink.tsx`**
+```tsx
+export function SkipLink({ label }: { label: string }) {
+  return (
+    <a
+      href="#main"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-black"
+    >
+      {label}
+    </a>
+  );
+}
+```
+- [ ] **Step 2: `src/components/Logo.tsx`**
+```tsx
+export function Logo({ className = "", label = "Auto VIT" }: { className?: string; label?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/brand/logo-dark.svg" alt={label} width={220} height={96} className={className} />;
+}
+```
+(Check the real aspect ratio from the `viewBox` in `public/brand/logo-dark.svg` and set `width`/`height` to match, to avoid layout shift.)
+- [ ] **Step 3: `src/components/LanguageSwitch.tsx`**
+```tsx
+"use client";
+import { usePathname } from "next/navigation";
+import { locales, switchLocaleHref, type Locale } from "@/lib/locale";
+
+export function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
+  const pathname = usePathname() ?? `/${locale}/`;
+  return (
+    <nav aria-label={label} className="flex items-center gap-1 text-sm font-semibold">
+      {locales.map((l, i) => (
+        <span key={l} className="flex items-center gap-1">
+          {i > 0 && <span aria-hidden="true" className="text-steel">|</span>}
+          {l === locale ? (
+            <span aria-current="true" className="px-1 text-white">{l.toUpperCase()}</span>
+          ) : (
+            <a href={switchLocaleHref(pathname, l)} hrefLang={l} lang={l} className="px-1 text-silver hover:text-headlight">
+              {l.toUpperCase()}
+            </a>
+          )}
+        </span>
+      ))}
+    </nav>
+  );
+}
+```
+- [ ] **Step 4: `src/components/Header.tsx`**
+```tsx
+"use client";
+import { useEffect, useRef, useState } from "react";
+import type { Dictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/locale";
+import { contactLinks } from "@/lib/contact";
+import { LanguageSwitch } from "./LanguageSwitch";
+import { Logo } from "./Logo";
+
+const SECTIONS = ["import", "how", "cars", "faq", "contact"] as const;
+
+export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
+  const [solid, setSolid] = useState(false);
+  const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const links = contactLinks();
+
+  useEffect(() => {
+    const onScroll = () => setSolid(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const nav = SECTIONS.map((id) => (
+    <li key={id}>
+      <a href={`#${id}`} onClick={() => setOpen(false)} className="block py-2 text-silver hover:text-headlight">
+        {t.nav[id]}
+      </a>
+    </li>
+  ));
+
+  return (
+    <header
+      className={`sticky top-0 z-40 transition-colors ${solid || open ? "bg-black" : "bg-transparent"}`}
+    >
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 lg:h-20">
+        <a href={`/${locale}/`} className="shrink-0">
+          <Logo className="h-10 w-auto lg:h-12" />
+        </a>
+
+        <nav aria-label={t.nav.label} className="hidden lg:block">
+          <ul className="flex gap-6 text-sm font-medium">{nav}</ul>
+        </nav>
+
+        <div className="flex items-center gap-3">
+          <LanguageSwitch locale={locale} label={t.nav.language} />
+          <a
+            href={links.tel}
+            className="hidden rounded bg-signal-red px-4 py-2 text-sm font-semibold text-white sm:inline-block"
+          >
+            {t.actions.call}
+          </a>
+          <button
+            ref={toggleRef}
+            type="button"
+            className="rounded p-2 lg:hidden"
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            onClick={() => setOpen((v) => !v)}
+          >
+            <span className="sr-only">{open ? t.nav.closeMenu : t.nav.openMenu}</span>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav id="mobile-menu" aria-label={t.nav.label} hidden={!open} className="border-t border-steel bg-black px-4 pb-6 lg:hidden">
+        <ul className="text-lg">{nav}</ul>
+        <a href={links.tel} className="mt-4 block rounded bg-signal-red px-4 py-3 text-center font-semibold text-white">
+          {t.actions.call}
+        </a>
+      </nav>
+    </header>
+  );
+}
+```
+- [ ] **Step 5: Use it** in `src/app/[locale]/page.tsx`:
+```tsx
+import { Header } from "@/components/Header";
+import { SkipLink } from "@/components/SkipLink";
+import { getDictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/locale";
+
+export default async function Home({ params }: { params: Promise<{ locale: Locale }> }) {
+  const { locale } = await params;
+  const t = getDictionary(locale);
+  return (
+    <>
+      <SkipLink label={t.skipLink} />
+      <Header locale={locale} t={t} />
+      <main id="main" tabIndex={-1}>
+        {/* sections added in Tasks 10, 12, 14–16 */}
+      </main>
+    </>
+  );
+}
+```
+- [ ] **Step 6: Verify** — `npm run lint && npm run build`; `npm run dev`, check at 360 and 1440 widths: menu opens/closes, Escape closes and returns focus, RO|RU switches URL. (Automated in Task 11.)
+- [ ] **Step 7:** `git add -A && git commit -m "feat: add header with nav, language switch and mobile menu"`
+
+### Task 10: Hero with the headlights video
+
+**Files:** Create: `src/components/Hero.tsx`, `src/components/HeroVideo.tsx`. Modify: `src/app/[locale]/page.tsx` (render `<Hero>` first inside `<main>`).
+
+**Interfaces:** `Hero({ t: Dictionary })` (server). `HeroVideo({ label: string })` (client). Behaviour: poster `<img>` renders immediately (LCP element); after `load`, if the user does NOT prefer reduced motion, a muted `<video>` is mounted over it, plays once, and stays on the last frame (same image as the poster).
+
+- [ ] **Step 1: `src/components/HeroVideo.tsx`**
+```tsx
+"use client";
+import { useEffect, useState } from "react";
+
+export function HeroVideo({ label }: { label: string }) {
+  const [play, setPlay] = useState(false);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const start = () => setPlay(true);
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
+    return () => window.removeEventListener("load", start);
+  }, []);
+
+  return (
+    <div className="relative aspect-[9/16] w-full overflow-hidden">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/video/headlights-poster.webp"
+        alt={label}
+        width={720}
+        height={1280}
+        fetchPriority="high"
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      {play && (
+        <video
+          data-testid="hero-video"
+          className="absolute inset-0 h-full w-full object-cover"
+          autoPlay
+          muted
+          playsInline
+          preload="auto"
+          poster="/video/headlights-poster.webp"
+          aria-hidden="true"
+        >
+          <source src="/video/headlights.webm" type="video/webm" />
+          <source src="/video/headlights.mp4" type="video/mp4" />
+        </video>
+      )}
+    </div>
+  );
+}
+```
+- [ ] **Step 2: `src/components/Hero.tsx`** (layout per `docs/design.md`; this is the baseline: full-screen video on mobile, video panel right of the headline on desktop, headlight glow behind)
+```tsx
+import type { Dictionary } from "@/lib/i18n";
+import { contactLinks } from "@/lib/contact";
+import { HeroVideo } from "./HeroVideo";
+
+export function Hero({ t }: { t: Dictionary }) {
+  const links = contactLinks();
+  return (
+    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_40%_at_70%_55%,rgba(169,212,255,0.18),transparent_70%)]"
+      />
+      <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-6 lg:grid-cols-[1fr_minmax(280px,380px)] lg:pt-12">
+        <div className="order-2 lg:order-1">
+          <h1 id="hero-title" className="font-heading text-metal text-4xl font-bold leading-tight tracking-[0.06em] md:text-6xl">
+            {t.hero.title}
+          </h1>
+          <p className="mt-6 max-w-[60ch] text-lg text-silver">{t.hero.lead}</p>
+          <div className="mt-8 flex flex-wrap gap-4">
+            <a href={links.tel} className="rounded bg-signal-red px-6 py-3 font-semibold text-white">
+              {t.actions.call}
+            </a>
+            <a href="#cerere" className="rounded border border-headlight px-6 py-3 font-semibold text-headlight">
+              {t.actions.quote}
+            </a>
+          </div>
+        </div>
+        <div className="order-1 -mx-4 lg:order-2 lg:mx-0">
+          <HeroVideo label={t.hero.videoLabel} />
+        </div>
+      </div>
+    </section>
+  );
+}
+```
+- [ ] **Step 3:** Add `<Hero t={t} />` as the first child of `<main>`.
+- [ ] **Step 4: Verify** — `npm run build && npx serve@14 out -l 4173`, open `/ro/`: poster appears instantly, video plays once, ends lit. In Chrome DevTools → Rendering → "Emulate prefers-reduced-motion: reduce" → reload: only the poster, no `<video>` in the DOM.
+- [ ] **Step 5:** `git add -A && git commit -m "feat: add hero with headlights video"`
+
+### Task 11: Browser tests and screenshots
+
+**Files:** Create: `playwright.config.ts`, `tests/e2e/header.spec.ts`, `tests/e2e/hero.spec.ts`, `tests/e2e/screenshots.spec.ts`. Modify: `package.json`.
+
+- [ ] **Step 1: Install**
+```bash
+npm i -D @playwright/test @axe-core/playwright serve
+npx playwright install chromium
+```
+`package.json` scripts: `"test:e2e": "playwright test"`, `"serve:out": "serve out -l 4173"`.
+`playwright.config.ts`:
+```ts
+import { defineConfig } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  use: { baseURL: "http://localhost:4173" },
+  webServer: { command: "npm run serve:out", url: "http://localhost:4173/ro/", reuseExistingServer: true },
+});
+```
+- [ ] **Step 2: `tests/e2e/header.spec.ts`**
+```ts
+import { expect, test } from "@playwright/test";
+
+test("skip link is the first Tab stop and jumps to main", async ({ page }) => {
+  await page.goto("/ro/");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Sari la conținut" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main$/);
+});
+
+test("mobile menu opens, closes with Escape and returns focus", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/ro/");
+  const toggle = page.getByRole("button", { name: "Deschide meniul" });
+  await toggle.click();
+  await expect(page.locator("#mobile-menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#mobile-menu")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Deschide meniul" })).toBeFocused();
+});
+
+test("language switch goes to /ru/", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  await page.getByRole("link", { name: "RU" }).click();
+  await expect(page).toHaveURL(/\/ru\/$/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+});
+
+test("call button uses the tel: link", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sună acum" })).toHaveAttribute(
+    "href",
+    "tel:+37368519822",
+  );
+});
+```
+- [ ] **Step 3: `tests/e2e/hero.spec.ts`**
+```ts
+import { expect, test } from "@playwright/test";
+
+test("plays the video when motion is allowed", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/ro/");
+  await expect(page.getByTestId("hero-video")).toBeAttached();
+});
+
+test("shows only the poster with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/ro/");
+  await page.waitForLoadState("load");
+  await expect(page.getByTestId("hero-video")).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /farurile/ })).toBeVisible();
+});
+```
+- [ ] **Step 4: `tests/e2e/screenshots.spec.ts`**
+```ts
+import { test } from "@playwright/test";
+
+const widths = [360, 768, 1024, 1440];
+
+for (const locale of ["ro", "ru"]) {
+  for (const width of widths) {
+    test(`screenshot ${locale} @${width}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${locale}/`);
+      await page.waitForLoadState("networkidle");
+      await page.screenshot({ path: `docs/screenshots/${locale}-${width}.png`, fullPage: true });
+    });
+  }
+}
+```
+- [ ] **Step 5: Run** — `npm run build && npm run test:e2e` — Expected: all pass; PNGs in `docs/screenshots/`.
+- [ ] **Step 6:** `git add -A && git commit -m "test: add browser tests and screenshots for header and hero"`
+
+**CHECKPOINT — Phase 3.** Show `docs/screenshots/ro-360.png` and `ro-1440.png`, test output, and run `requesting-code-review`. Wait for "OK".
+
+---
+
+# PHASE 4: Content sections
+
+### Task 12: Car data
+
+**Files:** Create: `content/cars.json`, `src/lib/cars.ts`, `tests/unit/cars.test.ts`.
+
+**Interfaces:** `type Origin = "usa" | "europe" | "korea" | "china"`; `type Car = { id: string; model: string; year: number; origin: Origin; status: "available" | "delivered"; image: string; imageAlt: { ro: string; ru: string } }`; `parseCars(data: unknown): Car[]` (throws `Error` with the car index and field on bad data, so a broken edit fails the build).
+
+- [ ] **Step 1: `content/cars.json`** (image = the logo's car silhouette until real photos exist; no stock photos)
+```json
+[
+  {
+    "id": "placeholder-1",
+    "model": "[PLACEHOLDER] Marca Model",
+    "year": 2022,
+    "origin": "usa",
+    "status": "delivered",
+    "image": "/brand/car.svg",
+    "imageAlt": { "ro": "[PLACEHOLDER] Fotografia mașinii", "ru": "[PLACEHOLDER] Фото автомобиля" }
+  },
+  {
+    "id": "placeholder-2",
+    "model": "[PLACEHOLDER] Marca Model",
+    "year": 2021,
+    "origin": "korea",
+    "status": "delivered",
+    "image": "/brand/car.svg",
+    "imageAlt": { "ro": "[PLACEHOLDER] Fotografia mașinii", "ru": "[PLACEHOLDER] Фото автомобиля" }
+  },
+  {
+    "id": "placeholder-3",
+    "model": "[PLACEHOLDER] Marca Model",
+    "year": 2023,
+    "origin": "europe",
+    "status": "available",
+    "image": "/brand/car.svg",
+    "imageAlt": { "ro": "[PLACEHOLDER] Fotografia mașinii", "ru": "[PLACEHOLDER] Фото автомобиля" }
+  }
+]
+```
+- [ ] **Step 2: Failing test** `tests/unit/cars.test.ts`
+```ts
+import { describe, expect, it } from "vitest";
+import data from "../../content/cars.json";
+import { parseCars } from "@/lib/cars";
+
+const good = {
+  id: "a",
+  model: "Toyota RAV4",
+  year: 2022,
+  origin: "usa",
+  status: "available",
+  image: "/cars/a.webp",
+  imageAlt: { ro: "x", ru: "y" },
+};
+
+describe("parseCars", () => {
+  it("accepts the real content file", () => {
+    expect(parseCars(data).length).toBeGreaterThan(0);
+  });
+  it("accepts a valid car", () => {
+    expect(parseCars([good])[0].model).toBe("Toyota RAV4");
+  });
+  it("rejects an unknown origin", () => {
+    expect(() => parseCars([{ ...good, origin: "japan" }])).toThrow(/car 0.*origin/);
+  });
+  it("rejects a missing alt text", () => {
+    expect(() => parseCars([{ ...good, imageAlt: { ro: "x" } }])).toThrow(/car 0.*imageAlt/);
+  });
+  it("rejects a non-array", () => {
+    expect(() => parseCars({})).toThrow(/array/);
+  });
+  it("rejects duplicate ids", () => {
+    expect(() => parseCars([good, good])).toThrow(/duplicate id/);
+  });
+});
+```
+- [ ] **Step 3:** `npm test` — Expected: FAIL.
+- [ ] **Step 4: Implement** `src/lib/cars.ts`
+```ts
+export const ORIGINS = ["usa", "europe", "korea", "china"] as const;
+export type Origin = (typeof ORIGINS)[number];
+
+export type Car = {
+  id: string;
+  model: string;
+  year: number;
+  origin: Origin;
+  status: "available" | "delivered";
+  image: string;
+  imageAlt: { ro: string; ru: string };
+};
+
+const isText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
+
+export function parseCars(data: unknown): Car[] {
+  if (!Array.isArray(data)) throw new Error("cars.json must be an array");
+  const ids = new Set<string>();
+  return data.map((raw, i) => {
+    const c = raw as Record<string, unknown>;
+    const fail = (field: string) => {
+      throw new Error(`cars.json: car ${i} has an invalid ${field}`);
+    };
+    if (!isText(c.id)) fail("id");
+    if (ids.has(c.id as string)) throw new Error(`cars.json: duplicate id "${c.id}"`);
+    ids.add(c.id as string);
+    if (!isText(c.model)) fail("model");
+    if (!Number.isInteger(c.year) || (c.year as number) < 1990 || (c.year as number) > 2100) fail("year");
+    if (!ORIGINS.includes(c.origin as Origin)) fail("origin");
+    if (c.status !== "available" && c.status !== "delivered") fail("status");
+    if (!isText(c.image) || !(c.image as string).startsWith("/")) fail("image");
+    const alt = c.imageAlt as Record<string, unknown> | undefined;
+    if (!alt || !isText(alt.ro) || !isText(alt.ru)) fail("imageAlt");
+    return c as unknown as Car;
+  });
+}
+```
+- [ ] **Step 5:** `npm test` — Expected: PASS.
+- [ ] **Step 6:** `git add content src/lib/cars.ts tests/unit/cars.test.ts && git commit -m "feat: add car data file with validation"`
+
+### Task 13: Sections 3–6
+
+**Files:** Create: `src/components/ImportCountries.tsx`, `src/components/HowItWorks.tsx`, `src/components/Cars.tsx`, `src/components/WhyUs.tsx`. Modify: `src/app/[locale]/page.tsx`.
+
+Section ids used by the nav: `import`, `how`, `cars`, (why has no nav link: `why`), `faq`, `contact`; the form is `cerere`. Every section ends with one clear action (per brief). Exact styling follows `docs/design.md`; the markup below is the required structure.
+
+- [ ] **Step 1: `ImportCountries.tsx`**
+```tsx
+import type { Dictionary } from "@/lib/i18n";
+
+export function ImportCountries({ t }: { t: Dictionary }) {
+  return (
+    <section id="import" aria-labelledby="import-title" className="mx-auto max-w-6xl px-4 py-20">
+      <h2 id="import-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">
+        {t.import.title}
+      </h2>
+      <dl className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
+        {t.import.countries.map((c) => (
+          <div key={c.id} className="border-t border-steel pt-6">
+            <dt className="font-heading text-2xl font-semibold">{c.name}</dt>
+            <dd className="mt-2 max-w-[55ch] text-silver">{c.text}</dd>
+          </div>
+        ))}
+      </dl>
+      <a href="#cerere" className="mt-10 inline-block font-semibold text-headlight underline-offset-4 hover:underline">
+        {t.actions.quote} →
+      </a>
+    </section>
+  );
+}
+```
+- [ ] **Step 2: `HowItWorks.tsx`** (a real sequence → `<ol>`)
+```tsx
+import type { Dictionary } from "@/lib/i18n";
+
+export function HowItWorks({ t }: { t: Dictionary }) {
+  return (
+    <section id="how" aria-labelledby="how-title" className="mx-auto max-w-6xl px-4 py-20">
+      <h2 id="how-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">
+        {t.how.title}
+      </h2>
+      <ol className="mt-10 space-y-0 border-l border-steel pl-8">
+        {t.how.steps.map((s, i) => (
+          <li key={s.title} className="relative pb-10 last:pb-0">
+            <span
+              aria-hidden="true"
+              className="absolute -left-[2.85rem] top-0 grid h-9 w-9 place-items-center rounded-full border border-headlight bg-black font-heading text-sm text-headlight"
+            >
+              {i + 1}
+            </span>
+            <h3 className="font-heading text-xl font-semibold">{s.title}</h3>
+            <p className="mt-1 max-w-[60ch] text-silver">{s.text}</p>
+            <p className="mt-1 text-sm text-headlight">{s.time}</p>
+          </li>
+        ))}
+      </ol>
+      <a href="#cerere" className="mt-10 inline-block rounded border border-headlight px-6 py-3 font-semibold text-headlight">
+        {t.actions.quote}
+      </a>
+    </section>
+  );
+}
+```
+- [ ] **Step 3: `Cars.tsx`**
+```tsx
+import data from "../../content/cars.json";
+import { parseCars } from "@/lib/cars";
+import type { Dictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/locale";
+
+const cars = parseCars(data);
+
+export function Cars({ t, locale }: { t: Dictionary; locale: Locale }) {
+  return (
+    <section id="cars" aria-labelledby="cars-title" className="mx-auto max-w-6xl px-4 py-20">
+      <h2 id="cars-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">
+        {t.cars.title}
+      </h2>
+      <ul className="mt-10 flex snap-x gap-6 overflow-x-auto pb-4 md:grid md:grid-cols-3 md:overflow-visible">
+        {cars.map((car) => (
+          <li key={car.id} className="w-72 shrink-0 snap-start md:w-auto">
+            <article className="h-full rounded-lg bg-graphite p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={car.image} alt={car.imageAlt[locale]} width={640} height={400} loading="lazy" className="aspect-[16/10] w-full rounded object-contain" />
+              <p className="mt-4 text-sm text-headlight">{t.cars.status[car.status]}</p>
+              <h3 className="mt-1 font-heading text-lg font-semibold">{car.model}</h3>
+              <dl className="mt-2 flex gap-6 text-sm text-silver">
+                <div><dt className="inline">{t.cars.year}: </dt><dd className="inline">{car.year}</dd></div>
+                <div><dt className="inline">{t.cars.origin}: </dt><dd className="inline">{t.countryNames[car.origin]}</dd></div>
+              </dl>
+              <p className="mt-3 font-semibold">{t.cars.priceOnRequest}</p>
+              <a href="#cerere" className="mt-3 inline-block text-sm text-headlight underline underline-offset-4">
+                {t.cars.askAbout}<span className="sr-only">: {car.model}</span>
+              </a>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+```
+- [ ] **Step 4: `WhyUs.tsx`**
+```tsx
+import type { Dictionary } from "@/lib/i18n";
+import { contactLinks } from "@/lib/contact";
+
+export function WhyUs({ t }: { t: Dictionary }) {
+  return (
+    <section id="why" aria-labelledby="why-title" className="mx-auto max-w-6xl px-4 py-20">
+      <h2 id="why-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">
+        {t.why.title}
+      </h2>
+      <ul className="mt-10 grid gap-8 md:grid-cols-2">
+        {t.why.points.map((p) => (
+          <li key={p.title}>
+            <h3 className="font-heading text-xl font-semibold">{p.title}</h3>
+            <p className="mt-2 max-w-[55ch] text-silver">{p.text}</p>
+          </li>
+        ))}
+      </ul>
+      <a href={contactLinks().tel} className="mt-10 inline-block rounded bg-signal-red px-6 py-3 font-semibold text-white">
+        {t.actions.call}
+      </a>
+    </section>
+  );
+}
+```
+- [ ] **Step 5:** Add to `page.tsx` inside `<main>`, after `<Hero>`: `<ImportCountries t={t} />`, `<HowItWorks t={t} />`, `<Cars t={t} locale={locale} />`, `<WhyUs t={t} />`.
+- [ ] **Step 6: Verify** — `npm run lint && npm test && npm run build && npm run test:e2e` — Expected: all pass; new screenshots.
+- [ ] **Step 7:** `git add -A && git commit -m "feat: add import, steps, cars and why-us sections"`
+
+**CHECKPOINT — Phase 4.** Show screenshots at 360/768/1024/1440, run `requesting-code-review`. Wait for "OK".
+
+---
+
+# PHASE 5: Form, FAQ, contact, footer
+
+### Task 14: Request validation
+
+**Files:** Create: `src/lib/validate-request.ts`, `tests/unit/validate-request.test.ts`.
+
+**Interfaces:**
+```ts
+type RequestInput = { name: string; phone: string; car: string; budget: string; country: string; message: string; website: string };
+type ErrorCode = "required" | "tooShort" | "tooLong" | "invalidPhone" | "invalidCountry";
+type RequestErrors = Partial<Record<keyof RequestInput, ErrorCode>>;
+normalizePhone(raw: string): string            // "+373 68-519-822" -> "+37368519822"
+validateRequest(input: RequestInput): { ok: true; data: RequestInput } | { ok: false; errors: RequestErrors; spam?: true }
+```
+Rules: name 2–60; phone after normalizing must match `^\+?\d{8,15}$`; car 2–80; budget 1–40; country `""|usa|europe|korea|china|any`; message ≤ 1000; `website` is a hidden honeypot and must be empty (otherwise `spam: true`). All strings are trimmed.
+
+- [ ] **Step 1: Failing test**
+```ts
+import { describe, expect, it } from "vitest";
+import { normalizePhone, validateRequest, type RequestInput } from "@/lib/validate-request";
+
+const valid: RequestInput = {
+  name: "Ion Popescu",
+  phone: "+373 68 519 822",
+  car: "Toyota RAV4 2021",
+  budget: "20 000 €",
+  country: "usa",
+  message: "",
+  website: "",
+};
+
+describe("normalizePhone", () => {
+  it("removes spaces, dashes and brackets", () => {
+    expect(normalizePhone(" +373 (68) 519-822 ")).toBe("+37368519822");
+  });
+});
+
+describe("validateRequest", () => {
+  it("accepts a valid request and trims values", () => {
+    const r = validateRequest({ ...valid, name: "  Ion  " });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.data.name).toBe("Ion");
+  });
+  it("accepts a local number starting with 0", () => {
+    expect(validateRequest({ ...valid, phone: "068519822" }).ok).toBe(true);
+  });
+  it("requires name, phone, car and budget", () => {
+    const r = validateRequest({ ...valid, name: "", phone: "", car: " ", budget: "" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors).toEqual({ name: "required", phone: "required", car: "required", budget: "required" });
+  });
+  it("rejects a too short name", () => {
+    const r = validateRequest({ ...valid, name: "I" });
+    expect(!r.ok && r.errors.name).toBe("tooShort");
+  });
+  it("rejects letters in the phone", () => {
+    const r = validateRequest({ ...valid, phone: "068 ABC 822" });
+    expect(!r.ok && r.errors.phone).toBe("invalidPhone");
+  });
+  it("rejects a too short phone", () => {
+    const r = validateRequest({ ...valid, phone: "12345" });
+    expect(!r.ok && r.errors.phone).toBe("invalidPhone");
+  });
+  it("allows an empty country but rejects an unknown one", () => {
+    expect(validateRequest({ ...valid, country: "" }).ok).toBe(true);
+    const r = validateRequest({ ...valid, country: "japan" });
+    expect(!r.ok && r.errors.country).toBe("invalidCountry");
+  });
+  it("rejects a message over 1000 characters", () => {
+    const r = validateRequest({ ...valid, message: "a".repeat(1001) });
+    expect(!r.ok && r.errors.message).toBe("tooLong");
+  });
+  it("flags spam when the honeypot is filled", () => {
+    const r = validateRequest({ ...valid, website: "http://spam" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.spam).toBe(true);
+  });
+});
+```
+- [ ] **Step 2:** `npm test` — Expected: FAIL.
+- [ ] **Step 3: Implement** `src/lib/validate-request.ts`
+```ts
+export type RequestInput = {
+  name: string;
+  phone: string;
+  car: string;
+  budget: string;
+  country: string;
+  message: string;
+  website: string;
+};
+
+export type ErrorCode = "required" | "tooShort" | "tooLong" | "invalidPhone" | "invalidCountry";
+export type RequestErrors = Partial<Record<keyof RequestInput, ErrorCode>>;
+export type ValidationResult =
+  | { ok: true; data: RequestInput }
+  | { ok: false; errors: RequestErrors; spam?: true };
+
+export const COUNTRY_VALUES = ["", "usa", "europe", "korea", "china", "any"] as const;
+
+export function normalizePhone(raw: string): string {
+  return raw.replace(/[\s\-().]/g, "");
+}
+
+function lengthCheck(value: string, min: number, max: number, required: boolean): ErrorCode | undefined {
+  if (value.length === 0) return required ? "required" : undefined;
+  if (value.length < min) return "tooShort";
+  if (value.length > max) return "tooLong";
+  return undefined;
+}
+
+export function validateRequest(input: RequestInput): ValidationResult {
+  const d: RequestInput = {
+    name: (input.name ?? "").trim(),
+    phone: normalizePhone((input.phone ?? "").trim()),
+    car: (input.car ?? "").trim(),
+    budget: (input.budget ?? "").trim(),
+    country: (input.country ?? "").trim(),
+    message: (input.message ?? "").trim(),
+    website: (input.website ?? "").trim(),
+  };
+
+  if (d.website !== "") return { ok: false, errors: {}, spam: true };
+
+  const errors: RequestErrors = {};
+  const set = (k: keyof RequestInput, e: ErrorCode | undefined) => {
+    if (e) errors[k] = e;
+  };
+
+  set("name", lengthCheck(d.name, 2, 60, true));
+  if (d.phone === "") errors.phone = "required";
+  else if (!/^\+?\d{8,15}$/.test(d.phone)) errors.phone = "invalidPhone";
+  set("car", lengthCheck(d.car, 2, 80, true));
+  set("budget", lengthCheck(d.budget, 1, 40, true));
+  if (!(COUNTRY_VALUES as readonly string[]).includes(d.country)) errors.country = "invalidCountry";
+  set("message", lengthCheck(d.message, 0, 1000, false));
+
+  return Object.keys(errors).length ? { ok: false, errors } : { ok: true, data: d };
+}
+```
+- [ ] **Step 4:** `npm test` — Expected: PASS.
+- [ ] **Step 5:** `git add src/lib/validate-request.ts tests/unit/validate-request.test.ts && git commit -m "feat: add request form validation"`
+
+### Task 15: Telegram message + Pages Function
+
+**Files:** Create: `src/lib/telegram.ts`, `tests/unit/telegram.test.ts`, `functions/api/request.ts`, `functions/tsconfig.json`. Modify: `package.json`.
+
+**Interfaces:** `escapeHtml(s: string): string`; `formatTelegramMessage(d: RequestInput, locale: string): string` (Telegram `parse_mode: "HTML"`). Endpoint `POST /api/request` with JSON `RequestInput & { locale: "ro" | "ru" }` → `200 {ok:true}` | `400 {ok:false, errors}` | `502 {ok:false}` (Telegram failed). Spam → `200 {ok:true}` (silently dropped).
+
+- [ ] **Step 1: Failing test** `tests/unit/telegram.test.ts`
+```ts
+import { describe, expect, it } from "vitest";
+import { escapeHtml, formatTelegramMessage } from "@/lib/telegram";
+
+describe("escapeHtml", () => {
+  it("escapes <, > and &", () => {
+    expect(escapeHtml("<b>A & B</b>")).toBe("&lt;b&gt;A &amp; B&lt;/b&gt;");
+  });
+});
+
+describe("formatTelegramMessage", () => {
+  const msg = formatTelegramMessage(
+    { name: "Ion <script>", phone: "+37368519822", car: "BMW X5", budget: "30 000 €", country: "europe", message: "", website: "" },
+    "ru",
+  );
+  it("contains the escaped name", () => expect(msg).toContain("Ion &lt;script&gt;"));
+  it("contains a clickable phone", () => expect(msg).toContain("+37368519822"));
+  it("names the page language", () => expect(msg).toContain("RU"));
+  it("translates the country code", () => expect(msg).toContain("Europa"));
+  it("omits empty optional fields", () => expect(msg).not.toContain("Mesaj"));
+});
+```
+- [ ] **Step 2:** `npm test` — Expected: FAIL.
+- [ ] **Step 3: Implement** `src/lib/telegram.ts`
+```ts
+import type { RequestInput } from "./validate-request";
+
+const COUNTRY_RO: Record<string, string> = {
+  usa: "SUA",
+  europe: "Europa",
+  korea: "Coreea de Sud",
+  china: "China",
+  any: "Oricare",
+};
+
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export function formatTelegramMessage(d: RequestInput, locale: string): string {
+  const lines = [
+    `<b>Cerere nouă de pe site</b> (${locale.toUpperCase()})`,
+    `<b>Nume:</b> ${escapeHtml(d.name)}`,
+    `<b>Telefon:</b> ${escapeHtml(d.phone)}`,
+    `<b>Mașina:</b> ${escapeHtml(d.car)}`,
+    `<b>Buget:</b> ${escapeHtml(d.budget)}`,
+  ];
+  if (d.country) lines.push(`<b>Țara:</b> ${escapeHtml(COUNTRY_RO[d.country] ?? d.country)}`);
+  if (d.message) lines.push(`<b>Mesaj:</b> ${escapeHtml(d.message)}`);
+  return lines.join("\n");
+}
+```
+- [ ] **Step 4:** `npm test` — Expected: PASS.
+- [ ] **Step 5: Install wrangler + types**
+```bash
+npm i -D wrangler @cloudflare/workers-types
+```
+`package.json` scripts: `"preview": "wrangler pages dev out"`.
+`functions/tsconfig.json`:
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "types": ["@cloudflare/workers-types"],
+    "strict": true,
+    "resolveJsonModule": true,
+    "noEmit": true
+  },
+  "include": ["./**/*.ts", "../src/lib/**/*.ts"]
+}
+```
+Also add `"functions"` to the `exclude` array of the root `tsconfig.json` so Next does not type-check it with DOM types.
+- [ ] **Step 6: `functions/api/request.ts`**
+```ts
+import { validateRequest, type RequestInput } from "../../src/lib/validate-request";
+import { formatTelegramMessage } from "../../src/lib/telegram";
+
+interface Env {
+  TELEGRAM_BOT_TOKEN: string;
+  TELEGRAM_CHAT_ID: string;
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  let body: Partial<RequestInput> & { locale?: string };
+  try {
+    body = await request.json();
+  } catch {
+    return json({ ok: false, errors: {} }, 400);
+  }
+
+  const result = validateRequest({
+    name: String(body.name ?? ""),
+    phone: String(body.phone ?? ""),
+    car: String(body.car ?? ""),
+    budget: String(body.budget ?? ""),
+    country: String(body.country ?? ""),
+    message: String(body.message ?? ""),
+    website: String(body.website ?? ""),
+  });
+
+  if (!result.ok) {
+    if (result.spam) return json({ ok: true });
+    return json({ ok: false, errors: result.errors }, 400);
+  }
+
+  const locale = body.locale === "ru" ? "ru" : "ro";
+  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      chat_id: env.TELEGRAM_CHAT_ID,
+      text: formatTelegramMessage(result.data, locale),
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+    }),
+  });
+
+  return res.ok ? json({ ok: true }) : json({ ok: false }, 502);
+};
+```
+- [ ] **Step 7: Create the bot (owner does this, ~5 min)**
+  1. In Telegram, open `@BotFather` → `/newbot` → name "Auto VIT Cereri", username e.g. `autovit_cereri_bot`. Copy the token.
+  2. Vitalie opens the bot and presses **Start**.
+  3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser; copy `message.chat.id`.
+  4. Create `.dev.vars` (git-ignored) with `TELEGRAM_BOT_TOKEN=...` and `TELEGRAM_CHAT_ID=...`.
+- [ ] **Step 8: Verify** — `npm run build && npm run preview`, then in another terminal:
+```bash
+curl -s -X POST http://localhost:8788/api/request -H 'content-type: application/json' \
+  --data '{"name":"Test","phone":"068519822","car":"Test car","budget":"1","locale":"ro"}'
+curl -s -X POST http://localhost:8788/api/request -H 'content-type: application/json' --data '{"name":""}'
+```
+Expected: first → `{"ok":true}` and a message arrives in Telegram; second → `400` with `errors`.
+- [ ] **Step 9:** `git add -A && git commit -m "feat: send form requests to Telegram via Pages Function"`
+
+### Task 16: Request form component
+
+**Files:** Create: `src/components/RequestForm.tsx`, `tests/e2e/form.spec.ts`. Modify: `src/app/[locale]/page.tsx` (after `<WhyUs>`).
+
+**Interfaces:** `RequestForm({ t: Dictionary; locale: Locale })` (client). Uses `validateRequest` on submit (same rules as the server), shows errors under each field with `aria-invalid` + `aria-describedby`, moves focus to the first invalid field, shows a status message in an `aria-live="polite"` region.
+
+- [ ] **Step 1: Failing e2e test** `tests/e2e/form.spec.ts`
+```ts
+import { expect, test } from "@playwright/test";
+
+test("shows errors for empty required fields and focuses the first", async ({ page }) => {
+  await page.goto("/ro/#cerere");
+  await page.getByRole("button", { name: "Trimite cererea" }).click();
+  const name = page.getByLabel("Nume");
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(name).toBeFocused();
+  await expect(page.getByText("Completează acest câmp.").first()).toBeVisible();
+});
+
+test("shows a phone error for an invalid number", async ({ page }) => {
+  await page.goto("/ro/#cerere");
+  await page.getByLabel("Telefon").fill("abc");
+  await page.getByRole("button", { name: "Trimite cererea" }).click();
+  await expect(page.getByText(/Scrie un număr de telefon valid/)).toBeVisible();
+});
+
+test("submits a valid form and shows success", async ({ page }) => {
+  await page.route("**/api/request", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }),
+  );
+  await page.goto("/ro/#cerere");
+  await page.getByLabel("Nume").fill("Ion");
+  await page.getByLabel("Telefon").fill("068519822");
+  await page.getByLabel("Marca și modelul dorit").fill("Toyota RAV4");
+  await page.getByLabel("Buget").fill("20 000 €");
+  await page.getByRole("button", { name: "Trimite cererea" }).click();
+  await expect(page.getByRole("status")).toHaveText(/Cererea a fost trimisă/);
+});
+
+test("shows the failure message when the server fails", async ({ page }) => {
+  await page.route("**/api/request", (route) => route.fulfill({ status: 502, body: '{"ok":false}' }));
+  await page.goto("/ro/#cerere");
+  await page.getByLabel("Nume").fill("Ion");
+  await page.getByLabel("Telefon").fill("068519822");
+  await page.getByLabel("Marca și modelul dorit").fill("Toyota RAV4");
+  await page.getByLabel("Buget").fill("20 000 €");
+  await page.getByRole("button", { name: "Trimite cererea" }).click();
+  await expect(page.getByRole("status")).toHaveText(/nu a fost trimisă/);
+});
+```
+- [ ] **Step 2:** `npm run build && npx playwright test form` — Expected: FAIL (no form).
+- [ ] **Step 3: Implement** `src/components/RequestForm.tsx`
+```tsx
+"use client";
+import { useRef, useState } from "react";
+import type { Dictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/locale";
+import { validateRequest, type RequestErrors, type RequestInput } from "@/lib/validate-request";
+
+type Status = "idle" | "sending" | "success" | "failure";
+const FIELD_ORDER: (keyof RequestInput)[] = ["name", "phone", "car", "budget", "country", "message"];
+
+export function RequestForm({ t, locale }: { t: Dictionary; locale: Locale }) {
+  const [errors, setErrors] = useState<RequestErrors>({});
+  const [status, setStatus] = useState<Status>("idle");
+  const formRef = useRef<HTMLFormElement>(null);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const input = Object.fromEntries(
+      ["name", "phone", "car", "budget", "country", "message", "website"].map((k) => [k, String(fd.get(k) ?? "")]),
+    ) as RequestInput;
+
+    const result = validateRequest(input);
+    if (!result.ok && !result.spam) {
+      setErrors(result.errors);
+      const first = FIELD_ORDER.find((k) => result.errors[k]);
+      if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
+    setErrors({});
+    setStatus("sending");
+    try {
+      const res = await fetch("/api/request", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...input, locale }),
+      });
+      setStatus(res.ok ? "success" : "failure");
+      if (res.ok) formRef.current?.reset();
+    } catch {
+      setStatus("failure");
+    }
+  }
+
+  const field = (key: keyof RequestInput, opts: { type?: string; autoComplete?: string; hint?: string; required?: boolean } = {}) => {
+    const err = errors[key];
+    const describedBy = [opts.hint ? `${key}-hint` : "", err ? `${key}-error` : ""].filter(Boolean).join(" ") || undefined;
+    return (
+      <div>
+        <label htmlFor={key} className="block font-medium">{t.form.fields[key as keyof typeof t.form.fields]}</label>
+        {opts.hint && <p id={`${key}-hint`} className="text-sm text-silver">{opts.hint}</p>}
+        <input
+          id={key}
+          name={key}
+          type={opts.type ?? "text"}
+          autoComplete={opts.autoComplete}
+          aria-required={opts.required || undefined}
+          aria-invalid={err ? true : undefined}
+          aria-describedby={describedBy}
+          className="mt-2 w-full rounded border border-field-line bg-graphite px-3 py-2 text-white aria-[invalid=true]:border-signal-red"
+        />
+        {err && <p id={`${key}-error`} className="mt-1 text-sm text-white">⚠ {t.form.errors[err]}</p>}
+      </div>
+    );
+  };
+
+  return (
+    <section id="cerere" aria-labelledby="form-title" className="mx-auto max-w-3xl px-4 py-20">
+      <h2 id="form-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">{t.form.title}</h2>
+      <p className="mt-3 text-silver">{t.form.lead}</p>
+      <form ref={formRef} noValidate onSubmit={onSubmit} className="mt-8 grid gap-6 md:grid-cols-2">
+        {field("name", { autoComplete: "name", required: true })}
+        {field("phone", { type: "tel", autoComplete: "tel", hint: t.form.hints.phone, required: true })}
+        {field("car", { required: true })}
+        {field("budget", { hint: t.form.hints.budget, required: true })}
+        <div>
+          <label htmlFor="country" className="block font-medium">{t.form.fields.country}</label>
+          <select
+            id="country"
+            name="country"
+            aria-invalid={errors.country ? true : undefined}
+            className="mt-2 w-full rounded border border-field-line bg-graphite px-3 py-2 text-white"
+            defaultValue=""
+          >
+            <option value="">—</option>
+            {(["usa", "europe", "korea", "china", "any"] as const).map((c) => (
+              <option key={c} value={c}>{t.countryNames[c]}</option>
+            ))}
+          </select>
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="message" className="block font-medium">{t.form.fields.message}</label>
+          <textarea
+            id="message"
+            name="message"
+            rows={4}
+            maxLength={1000}
+            aria-invalid={errors.message ? true : undefined}
+            aria-describedby={errors.message ? "message-error" : undefined}
+            className="mt-2 w-full rounded border border-field-line bg-graphite px-3 py-2 text-white"
+          />
+          {errors.message && <p id="message-error" className="mt-1 text-sm text-white">⚠ {t.form.errors[errors.message]}</p>}
+        </div>
+        {/* honeypot: hidden from people and screen readers */}
+        <div aria-hidden="true" className="absolute left-[-9999px]">
+          <label htmlFor="website">Website</label>
+          <input id="website" name="website" tabIndex={-1} autoComplete="off" />
+        </div>
+        <div className="md:col-span-2">
+          <button
+            type="submit"
+            disabled={status === "sending"}
+            className="rounded bg-signal-red px-6 py-3 font-semibold text-white disabled:opacity-60"
+          >
+            {status === "sending" ? t.actions.sending : t.actions.send}
+          </button>
+          <p role="status" aria-live="polite" className="mt-4 min-h-6">
+            {status === "success" && t.form.success}
+            {status === "failure" && t.form.failure}
+          </p>
+        </div>
+      </form>
+    </section>
+  );
+}
+```
+- [ ] **Step 4:** Add `<RequestForm t={t} locale={locale} />` after `<WhyUs>`. Run `npm run build && npx playwright test form` — Expected: PASS.
+- [ ] **Step 5:** `git add -A && git commit -m "feat: add request form with validation"`
+
+### Task 17: FAQ, Contact, Footer, privacy page
+
+**Files:** Create: `src/components/Faq.tsx`, `src/components/Contact.tsx`, `src/components/ContactButtons.tsx`, `src/components/Footer.tsx`, `src/app/[locale]/confidentialitate/page.tsx`, `tests/e2e/contact.spec.ts`. Modify: `src/app/[locale]/page.tsx`.
+
+**Interfaces:** `ContactButtons({ t: Dictionary; compact?: boolean })` renders call, Viber, WhatsApp, Telegram, TikTok links (used in Contact and Footer).
+
+- [ ] **Step 1: `ContactButtons.tsx`**
+```tsx
+import type { Dictionary } from "@/lib/i18n";
+import { CONTACT, contactLinks } from "@/lib/contact";
+
+export function ContactButtons({ t, compact = false }: { t: Dictionary; compact?: boolean }) {
+  const l = contactLinks();
+  const items = [
+    { href: l.viber, label: "Viber" },
+    { href: l.whatsapp, label: "WhatsApp" },
+    { href: l.telegram, label: "Telegram" },
+    { href: l.tiktok, label: "TikTok" },
+  ];
+  const cls = compact
+    ? "text-silver hover:text-headlight"
+    : "rounded border border-steel px-4 py-2 hover:border-headlight hover:text-headlight";
+  return (
+    <ul className="flex flex-wrap gap-3">
+      <li>
+        <a href={l.tel} className={compact ? cls : "rounded bg-signal-red px-4 py-2 font-semibold text-white"}>
+          {t.actions.call}: {CONTACT.phoneDisplay}
+        </a>
+      </li>
+      {items.map((i) => (
+        <li key={i.label}>
+          <a href={i.href} className={cls} target={i.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">
+            {i.label === "TikTok" ? "TikTok" : `${t.contact.writeOn} ${i.label}`}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+- [ ] **Step 2: `Faq.tsx`** (native `<details>`: keyboard and screen-reader support built in, no JS)
+```tsx
+import type { Dictionary } from "@/lib/i18n";
+
+export function Faq({ t }: { t: Dictionary }) {
+  return (
+    <section id="faq" aria-labelledby="faq-title" className="mx-auto max-w-3xl px-4 py-20">
+      <h2 id="faq-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">{t.faq.title}</h2>
+      <div className="mt-8 divide-y divide-steel border-y border-steel">
+        {t.faq.items.map((item) => (
+          <details key={item.q} className="group py-4">
+            <summary className="cursor-pointer list-none font-heading text-lg font-semibold marker:hidden">
+              <span className="mr-3 inline-block text-headlight transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+              {item.q}
+            </summary>
+            <p className="mt-3 max-w-[65ch] pl-7 text-silver">{item.a}</p>
+          </details>
+        ))}
+      </div>
+      <a href="#cerere" className="mt-8 inline-block font-semibold text-headlight underline underline-offset-4">{t.actions.quote}</a>
+    </section>
+  );
+}
+```
+- [ ] **Step 3: `Contact.tsx`**
+```tsx
+import type { Dictionary } from "@/lib/i18n";
+import { CONTACT, contactLinks } from "@/lib/contact";
+import { ContactButtons } from "./ContactButtons";
+
+export function Contact({ t }: { t: Dictionary }) {
+  const l = contactLinks();
+  return (
+    <section id="contact" aria-labelledby="contact-title" className="mx-auto max-w-6xl px-4 py-20">
+      <h2 id="contact-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">{t.contact.title}</h2>
+      <dl className="mt-8 grid gap-8 md:grid-cols-3">
+        <div>
+          <dt className="text-sm text-silver">{t.contact.phone}</dt>
+          <dd className="mt-1 text-xl"><a href={l.tel} className="hover:text-headlight">{CONTACT.phoneDisplay}</a></dd>
+        </div>
+        <div>
+          <dt className="text-sm text-silver">{t.contact.address}</dt>
+          <dd className="mt-1">
+            <address className="not-italic">{t.contact.addressValue}</address>
+            <a href={l.map} target="_blank" rel="noopener noreferrer" className="text-headlight underline underline-offset-4">{t.contact.map}</a>
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-silver">{t.contact.hours}</dt>
+          <dd className="mt-1">
+            <ul>{t.contact.hoursValue.map((h) => <li key={h}>{h}</li>)}</ul>
+          </dd>
+        </div>
+      </dl>
+      <div className="mt-10"><ContactButtons t={t} /></div>
+    </section>
+  );
+}
+```
+- [ ] **Step 4: `Footer.tsx`**
+```tsx
+import type { Dictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/locale";
+import { ContactButtons } from "./ContactButtons";
+import { Logo } from "./Logo";
+
+const SECTIONS = ["import", "how", "cars", "faq", "contact"] as const;
+
+export function Footer({ t, locale }: { t: Dictionary; locale: Locale }) {
+  return (
+    <footer className="bg-black">
+      <div className="mx-auto max-w-6xl px-4 py-12">
+        <div className="h-px bg-signal-red" aria-hidden="true" />
+        <div className="mt-10 grid gap-10 md:grid-cols-3">
+          <Logo className="h-12 w-auto" />
+          <nav aria-label={t.nav.label}>
+            <ul className="space-y-2">
+              {SECTIONS.map((id) => (
+                <li key={id}><a href={`/${locale}/#${id}`} className="text-silver hover:text-headlight">{t.nav[id]}</a></li>
+              ))}
+            </ul>
+          </nav>
+          <ContactButtons t={t} compact />
+        </div>
+        <div className="mt-10 flex flex-wrap justify-between gap-4 text-sm text-silver">
+          <p>{t.footer.rights}</p>
+          <a href={`/${locale}/confidentialitate/`} className="hover:text-headlight">{t.footer.privacy}</a>
+        </div>
+      </div>
+    </footer>
+  );
+}
+```
+- [ ] **Step 5: Privacy page** `src/app/[locale]/confidentialitate/page.tsx`
+```tsx
+import { Footer } from "@/components/Footer";
+import { Header } from "@/components/Header";
+import { SkipLink } from "@/components/SkipLink";
+import { getDictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/locale";
+
+export default async function Privacy({ params }: { params: Promise<{ locale: Locale }> }) {
+  const { locale } = await params;
+  const t = getDictionary(locale);
+  return (
+    <>
+      <SkipLink label={t.skipLink} />
+      <Header locale={locale} t={t} />
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-20">
+        <h1 className="font-heading text-3xl font-bold">{t.privacy.title}</h1>
+        <p className="mt-6 max-w-[65ch] text-silver">{t.privacy.body}</p>
+      </main>
+      <Footer t={t} locale={locale} />
+    </>
+  );
+}
+```
+The header's in-page links (`#import`…) must work from this page too: in `Header.tsx` change `href={`#${id}`}` to `href={`/${locale}/#${id}`}`.
+- [ ] **Step 6:** In `page.tsx`, add `<Faq t={t} />` and `<Contact t={t} />` after `<RequestForm>`, and `<Footer t={t} locale={locale} />` after `</main>`.
+- [ ] **Step 7: Test** `tests/e2e/contact.spec.ts`
+```ts
+import { expect, test } from "@playwright/test";
+
+test("contact section has every channel", async ({ page }) => {
+  await page.goto("/ro/");
+  const contact = page.locator("#contact");
+  await expect(contact.getByRole("link", { name: /Viber/ })).toHaveAttribute("href", "viber://chat?number=%2B37368519822");
+  await expect(contact.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", "https://wa.me/37368519822");
+  await expect(contact.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", "https://t.me/+37368519822");
+  await expect(contact.getByRole("link", { name: "TikTok" })).toHaveAttribute("href", "https://www.tiktok.com/@autovit5");
+  await expect(contact.getByText("str. Cucorilor 16/1, Chișinău")).toBeVisible();
+});
+
+test("FAQ opens with the keyboard", async ({ page }) => {
+  await page.goto("/ro/");
+  const first = page.locator("#faq summary").first();
+  await first.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#faq details").first()).toHaveAttribute("open", "");
+});
+
+test("privacy page exists in both languages", async ({ page }) => {
+  for (const l of ["ro", "ru"]) {
+    const res = await page.goto(`/${l}/confidentialitate/`);
+    expect(res?.status()).toBe(200);
+  }
+});
+```
+- [ ] **Step 8: Verify** — `npm run lint && npm test && npm run build && npm run test:e2e` — Expected: all pass.
+- [ ] **Step 9:** `git add -A && git commit -m "feat: add FAQ, contact, footer and privacy page"`
+
+**CHECKPOINT — Phase 5.** Show unit + e2e test output (form validation tests), screenshots, one real Telegram message received via `npm run preview`. Run `requesting-code-review`. Wait for "OK".
+
+---
+
+# PHASE 6: Russian version + SEO
+
+### Task 18: Russian translation
+
+**Files:** Modify: `src/messages/ru.json`.
+
+- [ ] **Step 1:** Replace `src/messages/ru.json` with:
+```json
+{
+  "meta": {
+    "title": "Auto VIT — пригон авто на заказ из США, Европы, Южной Кореи и Китая",
+    "description": "Привезём в Молдову автомобиль, который вы хотите, из США, Европы, Южной Кореи или Китая. Берём на себя покупку, доставку, растаможку и регистрацию."
+  },
+  "skipLink": "Перейти к содержимому",
+  "nav": {
+    "label": "Основная навигация",
+    "import": "Импорт",
+    "how": "Как мы работаем",
+    "cars": "Автомобили",
+    "faq": "Вопросы",
+    "contact": "Контакты",
+    "openMenu": "Открыть меню",
+    "closeMenu": "Закрыть меню",
+    "language": "Язык сайта"
+  },
+  "actions": {
+    "call": "Позвонить",
+    "quote": "Запросить предложение",
+    "send": "Отправить заявку",
+    "sending": "Отправляем…"
+  },
+  "hero": {
+    "title": "Автомобиль, который вы хотите, — из-за границы",
+    "lead": "Найдём, купим и привезём автомобиль из США, Европы, Южной Кореи или Китая. Вы получаете ключи в Молдове.",
+    "videoLabel": "Логотип Auto VIT с включающимися фарами"
+  },
+  "import": {
+    "title": "Откуда мы привозим",
+    "countries": [
+      { "id": "usa", "name": "США", "text": "[PLACEHOLDER] Аукционы и дилеры; популярные модели." },
+      { "id": "europe", "name": "Европа", "text": "[PLACEHOLDER] Дилеры и аукционы; популярные модели." },
+      { "id": "korea", "name": "Южная Корея", "text": "[PLACEHOLDER] Дилеры и аукционы; популярные модели." },
+      { "id": "china", "name": "Китай", "text": "[PLACEHOLDER] Дилеры; популярные модели." }
+    ]
+  },
+  "how": {
+    "title": "Как мы работаем",
+    "steps": [
+      { "title": "Заявка и бюджет", "text": "Вы говорите, какой автомобиль хотите и на какую сумму рассчитываете.", "time": "[PLACEHOLDER] срок" },
+      { "title": "Поиск и подбор", "text": "Ищем подходящие варианты и показываем их вам до покупки.", "time": "[PLACEHOLDER] срок" },
+      { "title": "Покупка или аукцион", "text": "Покупаем выбранный автомобиль у дилера или на аукционе.", "time": "[PLACEHOLDER] срок" },
+      { "title": "Доставка", "text": "Организуем доставку до Молдовы.", "time": "[PLACEHOLDER] срок" },
+      { "title": "Растаможка", "text": "Оформляем таможенные документы и оплату пошлин.", "time": "[PLACEHOLDER] срок" },
+      { "title": "Передача в Молдове", "text": "Вы получаете автомобиль и документы, готовые к регистрации.", "time": "[PLACEHOLDER] срок" }
+    ]
+  },
+  "cars": {
+    "title": "Привезённые и доступные автомобили",
+    "priceOnRequest": "Цена по запросу",
+    "year": "Год",
+    "origin": "Откуда",
+    "status": { "available": "Доступен сейчас", "delivered": "Привезён для клиента" },
+    "askAbout": "Спросить об этом автомобиле"
+  },
+  "countryNames": { "usa": "США", "europe": "Европа", "korea": "Южная Корея", "china": "Китай", "any": "Любая" },
+  "why": {
+    "title": "Почему Auto VIT",
+    "points": [
+      { "title": "[PLACEHOLDER] Прозрачные расходы", "text": "[PLACEHOLDER] Вы видите каждую статью расходов до покупки." },
+      { "title": "[PLACEHOLDER] Растаможка и регистрация", "text": "[PLACEHOLDER] Берём на себя документы до получения номеров." },
+      { "title": "[PLACEHOLDER] Один контакт", "text": "[PLACEHOLDER] Вы общаетесь напрямую с Виталием — от заявки до передачи." },
+      { "title": "[PLACEHOLDER] Четыре рынка", "text": "[PLACEHOLDER] Выбираем рынок, где ваш автомобиль выгоднее." }
+    ]
+  },
+  "form": {
+    "title": "Оставить заявку",
+    "lead": "Заполните форму, и мы перезвоним вам в рабочее время.",
+    "fields": {
+      "name": "Имя",
+      "phone": "Телефон",
+      "car": "Желаемая марка и модель",
+      "budget": "Бюджет",
+      "country": "Страна (необязательно)",
+      "message": "Сообщение (необязательно)"
+    },
+    "hints": { "phone": "Например: +373 68 519 822", "budget": "Например: 15 000 €" },
+    "errors": {
+      "required": "Заполните это поле.",
+      "tooShort": "Слишком короткий текст.",
+      "tooLong": "Слишком длинный текст.",
+      "invalidPhone": "Введите правильный номер телефона, например +373 68 519 822.",
+      "invalidCountry": "Выберите страну из списка."
+    },
+    "errorSummary": "Проверьте отмеченные поля.",
+    "success": "Заявка отправлена. Мы скоро свяжемся с вами.",
+    "failure": "Заявка не отправлена. Попробуйте ещё раз или позвоните по номеру +373 68 519 822."
+  },
+  "faq": {
+    "title": "Частые вопросы",
+    "items": [
+      { "q": "Сколько стоит пригон автомобиля?", "a": "[PLACEHOLDER]" },
+      { "q": "Сколько времени занимает доставка?", "a": "[PLACEHOLDER]" },
+      { "q": "Какие документы нужны?", "a": "[PLACEHOLDER]" },
+      { "q": "Как происходит оплата?", "a": "[PLACEHOLDER]" },
+      { "q": "Есть ли гарантия на автомобиль?", "a": "[PLACEHOLDER]" },
+      { "q": "Что будет, если автомобиль приедет повреждённым?", "a": "[PLACEHOLDER]" }
+    ]
+  },
+  "contact": {
+    "title": "Контакты",
+    "phone": "Телефон",
+    "address": "Адрес",
+    "addressValue": "ул. Кукорилор 16/1, Кишинёв",
+    "hours": "Время работы",
+    "hoursValue": ["Пн–Пт 09:00–18:00", "Сб 10:00–14:00", "Вс выходной"],
+    "map": "Открыть на карте",
+    "writeOn": "Написать в"
+  },
+  "footer": {
+    "rights": "© 2026 Auto VIT",
+    "privacy": "Политика конфиденциальности"
+  },
+  "privacy": {
+    "title": "Политика конфиденциальности",
+    "body": "[PLACEHOLDER] Текст политики конфиденциальности: какие данные собирает форма (имя, телефон, желаемый автомобиль, бюджет, сообщение), для чего и как долго мы их храним."
+  }
+}
+```
+(The owner should check the Russian street name; Moldovan addresses are often written as `ул. Кукорилор` or left in Romanian.)
+- [ ] **Step 2:** `npm test` — Expected: PASS (`ru has exactly the same keys as ro`).
+- [ ] **Step 3:** Add a RU form-error case to `tests/e2e/form.spec.ts`:
+```ts
+test("errors are in Russian on /ru/", async ({ page }) => {
+  await page.goto("/ru/#cerere");
+  await page.getByRole("button", { name: "Отправить заявку" }).click();
+  await expect(page.getByText("Заполните это поле.").first()).toBeVisible();
+});
+```
+Run `npm run build && npm run test:e2e` — Expected: PASS. Note: the hero heading's wide letter-spacing must not break Cyrillic words at 360 px — check `docs/screenshots/ru-360.png`.
+- [ ] **Step 4:** `git add -A && git commit -m "feat: add Russian translation"`
+
+### Task 19: SEO — metadata, hreflang, JSON-LD, favicon, OG image, sitemap
+
+**Files:** Create: `src/lib/seo.ts`, `tests/unit/seo.test.ts`, `scripts/render-brand.mjs`, `src/app/sitemap.ts`, `src/app/robots.ts`, `public/brand/og.png`, `src/app/icon.png`, `src/app/apple-icon.png`, `src/app/favicon.ico`. Modify: `src/app/[locale]/layout.tsx`, `src/app/[locale]/confidentialitate/page.tsx`.
+
+**Interfaces:** `SITE_URL: string` (from `NEXT_PUBLIC_SITE_URL`, default `https://autovit.pages.dev`); `alternates(locale: Locale, path?: string)` → Next `Metadata["alternates"]`; `localBusinessJsonLd(): Record<string, unknown>`.
+
+- [ ] **Step 1: Failing test** `tests/unit/seo.test.ts`
+```ts
+import { describe, expect, it } from "vitest";
+import { alternates, localBusinessJsonLd, SITE_URL } from "@/lib/seo";
+
+describe("alternates", () => {
+  it("points canonical at the current language and lists both + x-default", () => {
+    expect(alternates("ru")).toEqual({
+      canonical: `${SITE_URL}/ru/`,
+      languages: { ro: `${SITE_URL}/ro/`, ru: `${SITE_URL}/ru/`, "x-default": `${SITE_URL}/ro/` },
+    });
+  });
+  it("supports sub-pages", () => {
+    expect(alternates("ro", "confidentialitate/").canonical).toBe(`${SITE_URL}/ro/confidentialitate/`);
+  });
+});
+
+describe("localBusinessJsonLd", () => {
+  const ld = localBusinessJsonLd();
+  it("is an AutoDealer with the phone", () => {
+    expect(ld["@type"]).toBe("AutoDealer");
+    expect(ld.telephone).toBe("+37368519822");
+  });
+  it("has the Chișinău address", () => {
+    expect(ld.address).toMatchObject({ streetAddress: "str. Cucorilor 16/1", addressLocality: "Chișinău", addressCountry: "MD" });
+  });
+  it("has the opening hours", () => {
+    expect(ld.openingHoursSpecification).toEqual([
+      { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], opens: "09:00", closes: "18:00" },
+      { "@type": "OpeningHoursSpecification", dayOfWeek: ["Saturday"], opens: "10:00", closes: "14:00" },
+    ]);
+  });
+  it("links TikTok", () => {
+    expect(ld.sameAs).toEqual(["https://www.tiktok.com/@autovit5"]);
+  });
+});
+```
+- [ ] **Step 2:** `npm test` — Expected: FAIL.
+- [ ] **Step 3: Implement** `src/lib/seo.ts`
+```ts
+import { CONTACT } from "./contact";
+import type { Locale } from "./locale";
+
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://autovit.pages.dev").replace(/\/$/, "");
+
+export function alternates(locale: Locale, path = "") {
+  const url = (l: Locale) => `${SITE_URL}/${l}/${path}`;
+  return {
+    canonical: url(locale),
+    languages: { ro: url("ro"), ru: url("ru"), "x-default": url("ro") },
+  };
+}
+
+export function localBusinessJsonLd(): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "AutoDealer",
+    name: "Auto VIT",
+    slogan: "IMPORT AUTO",
+    url: `${SITE_URL}/ro/`,
+    logo: `${SITE_URL}/brand/logo-dark.svg`,
+    image: `${SITE_URL}/brand/og.png`,
+    telephone: CONTACT.phoneE164,
+    founder: { "@type": "Person", name: "Vitalie Țurcanu" },
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: "str. Cucorilor 16/1",
+      addressLocality: "Chișinău",
+      addressCountry: "MD",
+    },
+    openingHoursSpecification: [
+      { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], opens: "09:00", closes: "18:00" },
+      { "@type": "OpeningHoursSpecification", dayOfWeek: ["Saturday"], opens: "10:00", closes: "14:00" },
+    ],
+    areaServed: { "@type": "Country", name: "Moldova" },
+    sameAs: [CONTACT.tiktok],
+  };
+}
+```
+- [ ] **Step 4:** `npm test` — Expected: PASS.
+- [ ] **Step 5: Metadata + JSON-LD in `src/app/[locale]/layout.tsx`.** Add:
+```tsx
+import type { Metadata } from "next";
+import { getDictionary } from "@/lib/i18n";
+import { alternates, localBusinessJsonLd, SITE_URL } from "@/lib/seo";
+import type { Locale } from "@/lib/locale";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
+  const { locale } = await params;
+  const t = getDictionary(locale);
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: t.meta.title,
+    description: t.meta.description,
+    alternates: alternates(locale),
+    openGraph: {
+      type: "website",
+      siteName: "Auto VIT",
+      locale: locale === "ro" ? "ro_MD" : "ru_MD",
+      url: `${SITE_URL}/${locale}/`,
+      title: t.meta.title,
+      description: t.meta.description,
+      images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Auto VIT" }],
+    },
+    themeColor: "#000000",
+  };
+}
+```
+and inside `<body>`, before `{children}`:
+```tsx
+<script
+  type="application/ld+json"
+  dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd()) }}
+/>
+```
+(If Next warns that `themeColor` belongs in `viewport`, move it to `export const viewport = { themeColor: "#000000" };`.) In `confidentialitate/page.tsx` add `generateMetadata` returning `{ title: t.privacy.title + " — Auto VIT", alternates: alternates(locale, "confidentialitate/"), robots: { index: false } }`.
+- [ ] **Step 6: `src/app/sitemap.ts` and `src/app/robots.ts`**
+```ts
+// sitemap.ts
+import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/seo";
+
+export const dynamic = "force-static";
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return (["ro", "ru"] as const).map((l) => ({
+    url: `${SITE_URL}/${l}/`,
+    alternates: { languages: { ro: `${SITE_URL}/ro/`, ru: `${SITE_URL}/ru/` } },
+  }));
+}
+```
+```ts
+// robots.ts
+import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/seo";
+
+export const dynamic = "force-static";
+
+export default function robots(): MetadataRoute.Robots {
+  return { rules: { userAgent: "*", allow: "/" }, sitemap: `${SITE_URL}/sitemap.xml` };
+}
+```
+- [ ] **Step 7: Raster brand assets.** `npm i -D sharp`. `scripts/render-brand.mjs`:
+```js
+// Renders favicon, apple icon and the Open Graph image from the extracted SVGs.
+// Usage: node scripts/render-brand.mjs
+import { chromium } from "@playwright/test";
+import sharp from "sharp";
+import { readFile, writeFile } from "node:fs/promises";
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+
+async function shot(html, width, height, out) {
+  await page.setViewportSize({ width, height });
+  await page.setContent(html, { waitUntil: "load" });
+  await page.screenshot({ path: out });
+}
+
+const profile = await readFile("public/brand/profile-headlights.svg", "utf8");
+const logo = await readFile("public/brand/logo-headlights.svg", "utf8");
+const square = `<body style="margin:0;background:#000">${profile.replace("<svg ", '<svg width="1080" height="1080" ')}</body>`;
+const og = `<body style="margin:0;width:1200px;height:630px;background:#000;display:grid;place-items:center">
+  ${logo.replace("<svg ", '<svg style="width:900px;height:auto" ')}</body>`;
+
+await shot(square, 1080, 1080, "/tmp/autovit-square.png");
+await shot(og, 1200, 630, "public/brand/og.png");
+await browser.close();
+
+await sharp("/tmp/autovit-square.png").resize(512).png().toFile("src/app/icon.png");
+await sharp("/tmp/autovit-square.png").resize(180).png().toFile("src/app/apple-icon.png");
+const ico32 = await sharp("/tmp/autovit-square.png").resize(32).png().toBuffer();
+// A PNG-in-ICO container: 6-byte header + 16-byte entry + PNG data
+const header = Buffer.from([0, 0, 1, 0, 1, 0]);
+const entry = Buffer.alloc(16);
+entry.writeUInt8(32, 0); entry.writeUInt8(32, 1); entry.writeUInt16LE(1, 4); entry.writeUInt16LE(32, 6);
+entry.writeUInt32LE(ico32.length, 8); entry.writeUInt32LE(22, 12);
+await writeFile("src/app/favicon.ico", Buffer.concat([header, entry, ico32]));
+console.log("brand assets written");
+```
+Run: `rm -f src/app/favicon.ico && node scripts/render-brand.mjs` (removes the default Next favicon first). Expected: `public/brand/og.png` (1200×630), `src/app/icon.png`, `src/app/apple-icon.png`, `src/app/favicon.ico`. Open `og.png` and check the logo is centred and the glow is not cut.
+- [ ] **Step 8: Verify** —
+```bash
+npm run build
+grep -o 'hreflang="[a-z-]*"' out/ro/index.html | sort -u     # ro, ru, x-default
+grep -c 'application/ld+json' out/ro/index.html              # 1
+grep -o '<title>[^<]*' out/ru/index.html                      # Russian title
+ls out/sitemap.xml out/robots.txt out/favicon.ico
+```
+Paste the JSON-LD into https://validator.schema.org/ — Expected: AutoDealer, no errors.
+- [ ] **Step 9:** `git add -A && git commit -m "feat: add SEO metadata, hreflang, JSON-LD and brand icons"`
+
+**CHECKPOINT — Phase 6.** Show both languages (screenshots `ro-*` and `ru-*`), the grep output, validator result. Run `requesting-code-review`. Wait for "OK".
+
+---
+
+# PHASE 7: Quality check
+
+### Task 20: QA report
+
+**Files:** Create: `tests/e2e/a11y.spec.ts`, `tests/e2e/keyboard.spec.ts`, `docs/qa.md`, `docs/lighthouse/*`.
+
+- [ ] **Step 1: axe test** `tests/e2e/a11y.spec.ts`
+```ts
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+for (const path of ["/ro/", "/ru/", "/ro/confidentialitate/"]) {
+  test(`no axe violations on ${path}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(path);
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+}
+```
+- [ ] **Step 2: keyboard-only test** `tests/e2e/keyboard.spec.ts`
+```ts
+import { expect, test } from "@playwright/test";
+
+test("every interactive element shows a visible focus outline", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  const seen: string[] = [];
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press("Tab");
+    const info = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      const s = getComputedStyle(el);
+      return { tag: el.tagName, text: (el.textContent ?? "").trim().slice(0, 30), outline: s.outlineStyle, width: s.outlineWidth };
+    });
+    if (!info) break;
+    if (info.tag === "INPUT" && (await page.evaluate(() => (document.activeElement as HTMLInputElement).name === "website"))) continue;
+    expect(info.outline, `${info.tag} "${info.text}" has no focus outline`).not.toBe("none");
+    seen.push(`${info.tag}:${info.text}`);
+  }
+  expect(seen.length).toBeGreaterThan(15);
+});
+```
+- [ ] **Step 3: Run** — `npm run build && npm run test:e2e` — Expected: PASS. Fix every violation before continuing (commit each fix separately: `fix: ...`).
+- [ ] **Step 4: Lighthouse (mobile is the default form factor)**
+```bash
+npm run serve:out &
+mkdir -p docs/lighthouse
+for l in ro ru; do
+  npx lighthouse "http://localhost:4173/$l/" --only-categories=performance,accessibility,best-practices,seo \
+    --output=html --output=json --output-path="docs/lighthouse/$l-mobile" --chrome-flags="--headless=new"
+done
+kill %1
+node -e 'for (const l of ["ro","ru"]) { const r = require(`./docs/lighthouse/${l}-mobile.report.json`); console.log(l, Object.fromEntries(Object.entries(r.categories).map(([k,v]) => [k, Math.round(v.score*100)]))) }'
+```
+Expected: every score ≥ 90. If Performance < 90: check the LCP element is the hero poster (`fetchPriority="high"`), that the video starts only after `load`, and that fonts use `display: swap`.
+- [ ] **Step 5: Manual keyboard pass** at 360 and 1440: Tab through the whole page, open and close the menu, submit the form with errors, open FAQ items, switch language. Note anything odd.
+- [ ] **Step 6: Design self-critique** — load the `apple-design` skill and `frontend-ui-engineering`; review the 8 screenshots against `docs/design.md` and the brief's "Things to avoid". Remove exactly one decoration that does not earn its place; commit it as `refactor: remove <thing>`.
+- [ ] **Step 7: Write `docs/qa.md`** with: Lighthouse table (RO/RU × 4 categories), contrast table (copy `npm test` contrast output), axe result, keyboard test result + manual notes, responsive check (links to the 8 screenshots), design critique (what was removed and why), list of open `[PLACEHOLDER]` items (`grep -rn "\[PLACEHOLDER\]" src/messages content`).
+- [ ] **Step 8:** `git add -A && git commit -m "docs: add QA report"`
+
+**CHECKPOINT — Phase 7.** Show `docs/qa.md`. Wait for "OK".
+
+---
+
+# PHASE 8: Deploy
+
+### Task 21: Cloudflare Pages preview
+
+**Files:** Modify: `README.md` (Deploy section).
+
+- [ ] **Step 1: Log in** — `npx wrangler login` (opens a browser; use the same Cloudflare account as Chira Sweets).
+- [ ] **Step 2: Create the project** — `npx wrangler pages project create autovit --production-branch main`
+- [ ] **Step 3: Set secrets** (production and preview):
+```bash
+npx wrangler pages secret put TELEGRAM_BOT_TOKEN --project-name autovit
+npx wrangler pages secret put TELEGRAM_CHAT_ID --project-name autovit
+```
+For preview deployments, also add both variables in the Cloudflare dashboard → Pages → autovit → Settings → Variables and Secrets → Preview.
+- [ ] **Step 4: Deploy a preview** (from the repo root so `functions/` is included)
+```bash
+NEXT_PUBLIC_SITE_URL=https://autovit.pages.dev npm run build
+npx wrangler pages deploy out --project-name autovit --branch preview
+```
+Expected: a URL like `https://<hash>.autovit.pages.dev` and `https://preview.autovit.pages.dev`.
+- [ ] **Step 5: Verify on the preview URL**
+  - `/` redirects to `/ro/`; `/ru/` works; language switch works.
+  - Submit the form with real data → message arrives in Vitalie's Telegram.
+  - On a real phone: Call, Viber, WhatsApp, Telegram, TikTok buttons open the right app.
+  - `curl -sI https://preview.autovit.pages.dev/ro/ | head -1` → `HTTP/2 200`.
+- [ ] **Step 6: README Deploy section**
+````md
+## Deploy (Cloudflare Pages)
+```bash
+NEXT_PUBLIC_SITE_URL=https://autovit.pages.dev npm run build
+npx wrangler pages deploy out --project-name autovit --branch preview   # preview
+npx wrangler pages deploy out --project-name autovit --branch main      # production
+```
+Secrets (set once): `npx wrangler pages secret put TELEGRAM_BOT_TOKEN --project-name autovit` and the same for `TELEGRAM_CHAT_ID`.
+When a custom domain is connected, rebuild with `NEXT_PUBLIC_SITE_URL=https://<domain>` so canonical, hreflang and OG URLs are correct.
+````
+- [ ] **Step 7:** `git add README.md && git commit -m "docs: add deploy instructions"`
+
+**CHECKPOINT — Phase 8.** Give the preview URL and the verification results. Run `verification-before-completion` and `finishing-a-development-branch`. Wait for "OK".
+
+---
+
+## Self-review (done while writing)
+
+**Spec coverage**
+| Brief requirement | Task |
+|---|---|
+| Logos extracted to `public/brand/`, not redrawn | 3 |
+| Video H.264 + WebM < 1.5 MB, no audio, poster from last frame | 4 |
+| Tokens in Tailwind, contrast results shown | 2, 20 |
+| Montserrat + chosen body font (Inter), RO + Cyrillic | 2 |
+| Design plan + ASCII wireframes | 5 |
+| Header: logo, 5 anchors, RO\|RU, red "Sună acum", sticky + solid on scroll, hamburger | 9 |
+| Hero: video full-screen on mobile, panel on desktop, glow, two actions | 10 |
+| Countries / steps / cars JSON / why us, placeholders, each section ends in an action | 12, 13 |
+| Form with validation + TDD, Telegram delivery | 14, 15, 16 |
+| FAQ, contact (phone, messengers, address, hours, map), footer, privacy link | 17 |
+| `/ro` default + `/ru`, translations in JSON | 7, 18 |
+| Responsive 360/768/1024/1440 | 11, 20 |
+| Accessibility: semantic HTML, alt, focus ring, skip link, labels | 2, 9, 16, 20 |
+| Lighthouse ≥ 90 mobile, video after poster, WebP | 10, 20 |
+| SEO: title/description per language, OG, favicon, hreflang, LocalBusiness | 19 |
+| Git from first commit, README | 1, 21 |
+| Stop after each phase | every CHECKPOINT |
+| Reduced motion | 2, 10, 11 |
+
+**Placeholder scan:** the only `[PLACEHOLDER]` strings are content the owner chose to supply later (JSON files); every code step is complete.
+
+**Type consistency:** `Locale`, `Dictionary`, `RequestInput`, `RequestErrors`, `ErrorCode`, `Car`, `contactLinks()` keys (`tel viber whatsapp telegram tiktok map`) are used with the same names in all tasks. Form field keys match `form.fields` keys and `validateRequest` keys (`name phone car budget country message`, plus `website`).
+
+## Open questions for the owner (do not block Phase 1)
+
+1. Approve the contrast rule: steel only for borders on black, silver for secondary text, added `field-line #8A949C` for form borders.
+2. Telegram link uses `t.me/+37368519822`; this needs Vitalie's privacy setting "Who can find me by my number: Everybody". Otherwise give his `@username`.
+3. Russian form of the street name in the Contact section.
