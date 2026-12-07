@@ -546,6 +546,7 @@ ffmpeg -y -sseof -0.1 -i "$IN" -frames:v 1 -vf "scale=720:1280" -c:v libwebp -qu
 ls -lh "$OUT"
 ```
 - [ ] **Step 2: Run** — `chmod +x scripts/compress-video.sh && scripts/compress-video.sh ~/Downloads/autovit-faruri-video.mp4` — Expected: three files, each MP4/WebM well under 1.5 MB (source is 134 KB). Run `ffprobe -v error -show_streams public/video/headlights.mp4 | grep codec_type` — Expected: only `codec_type=video`.
+- [ ] **Step 2b: Compare quality and size** — measured during execution: MP4 31 KB (SSIM 0.9977 vs source), WebM 66 KB (SSIM 0.9983); WebM at crf 42 was 47 KB and SSIM 0.9971 (worse and still larger). So the hero lists MP4 first and keeps WebM as a fallback.
 - [ ] **Step 3: Check the poster** — open `public/video/headlights-poster.webp`. Expected: logo with headlights on, not a black frame. If black, change `-sseof -0.1` to `-sseof -0.3`.
 - [ ] **Step 4: Commit**
 ```bash
@@ -1159,8 +1160,9 @@ export function HeroVideo({ label }: { label: string }) {
           poster="/video/headlights-poster.webp"
           aria-hidden="true"
         >
-          <source src="/video/headlights.webm" type="video/webm" />
+          {/* MP4 first: at the same quality (SSIM 0.998) it is half the size of the WebM for this clip */}
           <source src="/video/headlights.mp4" type="video/mp4" />
+          <source src="/video/headlights.webm" type="video/webm" />
         </video>
       )}
     </div>
