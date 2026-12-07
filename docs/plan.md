@@ -6,7 +6,7 @@
 
 **Architecture:** Next.js App Router with `output: "export"` produces static HTML for `/ro/` and `/ru/`. All copy lives in `src/messages/{ro,ru}.json`, car cards in `content/cars.json`. The only server code is one Cloudflare Pages Function (`functions/api/request.ts`) that validates the form and forwards it to a Telegram bot. Pure logic (validation, links, locale, SEO data, contrast) lives in `src/lib/` and is unit-tested with Vitest; behaviour in the browser is tested with Playwright.
 
-**Tech Stack:** Next.js 15, React 19, TypeScript, Tailwind CSS 4, Vitest, Playwright + axe-core, Lighthouse CLI, ffmpeg, Cloudflare Pages + Pages Functions (wrangler).
+**Tech Stack:** Next.js 15, Fontsource (self-hosted fonts), React 19, TypeScript, Tailwind CSS 4, Vitest, Playwright + axe-core, Lighthouse CLI, ffmpeg, Cloudflare Pages + Pages Functions (wrangler).
 
 **Spec:** the owner's brief ("Prompt: Build the Auto VIT landing page") + the brainstorming answers below. Visual details come from `docs/design.md` (written in Phase 2); where `docs/design.md` and this plan disagree on looks, `docs/design.md` wins; on behaviour, this plan wins.
 
@@ -54,7 +54,6 @@ autovit/
 │  │  ├─ layout.tsx           pass-through root layout
 │  │  ├─ not-found.tsx        static 404
 │  │  ├─ globals.css          Tailwind + tokens
-│  │  ├─ fonts.ts             next/font definitions
 │  │  └─ [locale]/
 │  │     ├─ layout.tsx        <html lang>, fonts, metadata, JSON-LD
 │  │     ├─ page.tsx          assembles sections
@@ -159,7 +158,7 @@ git commit -m "chore: scaffold Next.js static export project"
 ### Task 2: Unit tests, color tokens, fonts, token preview page
 
 **Files:**
-- Create: `vitest.config.ts`, `src/lib/contrast.ts`, `tests/unit/contrast.test.ts`, `src/app/fonts.ts`
+- Create: `vitest.config.ts`, `src/lib/contrast.ts`, `tests/unit/contrast.test.ts`
 - Modify: `src/app/globals.css`, `src/app/layout.tsx`, `src/app/page.tsx` (temporary token preview, removed in Task 7), `package.json` scripts
 
 **Interfaces:** Produces `contrastRatio(fg: string, bg: string): number`; Tailwind classes `bg-black bg-graphite text-silver text-headlight bg-signal-red border-steel border-field-line font-heading font-body`.
@@ -251,23 +250,11 @@ export function contrastRatio(fg: string, bg: string): number {
 }
 ```
 - [ ] **Step 5: Run tests** — `npm test` — Expected: PASS (all).
-- [ ] **Step 6: Fonts** `src/app/fonts.ts`
-```ts
-import { Inter, Montserrat } from "next/font/google";
-
-export const montserrat = Montserrat({
-  subsets: ["latin", "latin-ext", "cyrillic"],
-  weight: ["500", "600", "700"],
-  variable: "--font-montserrat",
-  display: "swap",
-});
-
-export const inter = Inter({
-  subsets: ["latin", "latin-ext", "cyrillic"],
-  variable: "--font-inter",
-  display: "swap",
-});
+- [ ] **Step 6: Fonts (self-hosted, changed during execution).** `next/font/google` downloads fonts at build time; that fails in networks without Google access and makes Cloudflare builds depend on it. Use Fontsource npm packages instead (same subsets, files served from the site, unicode-range so only needed subsets download):
+```bash
+npm i @fontsource-variable/montserrat @fontsource-variable/inter
 ```
+They declare the families `"Montserrat Variable"` and `"Inter Variable"` with `font-display: swap`.
 - [ ] **Step 7: Tokens.** Replace `src/app/globals.css`:
 ```css
 @import "tailwindcss";
@@ -283,8 +270,8 @@ export const inter = Inter({
   --color-signal-red: #d0021b;
   --color-white: #ffffff;
 
-  --font-heading: var(--font-montserrat), Arial, sans-serif;
-  --font-body: var(--font-inter), Arial, sans-serif;
+  --font-heading: "Montserrat Variable", Arial, sans-serif;
+  --font-body: "Inter Variable", Arial, sans-serif;
 }
 
 :root {
@@ -319,12 +306,13 @@ html {
 ```
 - [ ] **Step 8: Temporary token page.** `src/app/layout.tsx`:
 ```tsx
+import "@fontsource-variable/montserrat";
+import "@fontsource-variable/inter";
 import "./globals.css";
-import { inter, montserrat } from "./fonts";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ro" className={`${montserrat.variable} ${inter.variable}`}>
+    <html lang="ro">
       <body className="bg-black font-body text-white antialiased">{children}</body>
     </html>
   );
@@ -809,7 +797,7 @@ export function getDictionary(locale: Locale): Dictionary {
 }
 ```
 - [ ] **Step 5:** `npm test` — Expected: PASS.
-- [ ] **Step 6: Layouts and routes.** `src/app/layout.tsx` (pass-through; `<html>` lives in the locale layout):
+- [ ] **Step 6: Layouts and routes.** `src/app/layout.tsx` (pass-through; `<html>` and the font imports live in the locale layout):
 ```tsx
 import "./globals.css";
 
@@ -820,7 +808,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 `src/app/[locale]/layout.tsx`:
 ```tsx
 import { notFound } from "next/navigation";
-import { inter, montserrat } from "../fonts";
+import "@fontsource-variable/montserrat";
+import "@fontsource-variable/inter";
 import { isLocale, locales } from "@/lib/locale";
 
 export const dynamicParams = false;
@@ -839,7 +828,7 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   return (
-    <html lang={locale} className={`${montserrat.variable} ${inter.variable}`}>
+    <html lang={locale}>
       <body className="bg-black font-body text-white antialiased">{children}</body>
     </html>
   );
