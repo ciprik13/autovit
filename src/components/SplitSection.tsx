@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
  * Desktop: heading block (title, intro, aside) in the left 5/12, sticky while the content scrolls if `sticky`;
  * content in the right 7/12. The action sits in the left column: at the bottom, level with the end of
  * the content (`actionAt="end"`), or right under the heading block (`actionAt="start"`), for sections
- * whose left column is the action itself.
+ * whose left column is the action itself. In a sticky section the action rides in the sticky column on desktop.
  */
 export function SplitSection({
   id,
@@ -32,6 +32,9 @@ export function SplitSection({
   children: ReactNode;
 }) {
   const headRows = actionAt === "end" ? "lg:row-span-2" : "lg:row-span-1";
+  // A sticky column slides down over anything placed below it, so on desktop its action travels inside it.
+  // Phones keep the action after the content. Only one copy is ever displayed (the other is display:none).
+  const stickyAction = sticky && action !== undefined;
   const actionPlace = actionAt === "end" ? "lg:row-start-3 lg:self-end" : "lg:row-start-2 lg:self-start";
   return (
     <section
@@ -48,9 +51,12 @@ export function SplitSection({
         </h2>
         {intro && <div className="mt-4 max-w-[40ch] text-silver lg:mt-6">{intro}</div>}
         {aside && <div className={`mt-8 lg:mt-10 ${asideDesktopOnly ? "hidden lg:block" : ""}`}>{aside}</div>}
+        {stickyAction && <div className="mt-10 hidden lg:block">{action}</div>}
       </div>
       <div className="lg:col-span-7 lg:col-start-6 lg:row-span-3 lg:row-start-1">{children}</div>
-      {action && <div className={`lg:col-span-5 lg:col-start-1 lg:pt-8 lg:pr-6 ${actionPlace}`}>{action}</div>}
+      {action && (
+        <div className={stickyAction ? "lg:hidden" : `lg:col-span-5 lg:col-start-1 lg:pt-8 lg:pr-6 ${actionPlace}`}>{action}</div>
+      )}
     </section>
   );
 }

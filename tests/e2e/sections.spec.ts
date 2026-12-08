@@ -8,18 +8,27 @@ test("countries: four rows with a heading each", async ({ page }) => {
   await expect(section.getByRole("heading", { level: 3 })).toHaveText(["SUA", "Europa", "Coreea de Sud", "China"]);
 });
 
-test("countries: the route drawing shows on desktop only", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/ro/");
-  const map = page.locator("#import svg");
-  await expect(map).toBeVisible();
-  await expect(map).toHaveAttribute("aria-hidden", "true");
-  for (const label of ["SUA", "Europa", "Coreea", "China", "Chișinău"]) {
-    await expect(map.getByText(label, { exact: true })).toHaveCount(1);
+test("countries: a globe drawn on a canvas, hidden from screen readers", async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [360, 780]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/ro/");
+    const globe = page.getByTestId("globe");
+    await globe.scrollIntoViewIfNeeded();
+    await expect(globe).toBeVisible();
+    await expect(globe.locator("canvas")).toHaveAttribute("aria-hidden", "true");
+    // it really drew something: some pixels are not transparent
+    await expect
+      .poll(() => globe.locator("canvas").evaluate((c: HTMLCanvasElement) => {
+        const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+        return n;
+      }))
+      .toBeGreaterThan(5000);
+    const box = (await globe.boundingBox())!;
+    expect(box.width, `@${width}`).toBeGreaterThan(250);
+    expect(Math.abs(box.width - box.height)).toBeLessThan(2);
   }
-  await expect(page.locator("#import").getByText("Alegem piața după mașina și bugetul tău.")).toBeVisible();
-  await page.setViewportSize({ width: 360, height: 780 });
-  await expect(map).toBeHidden();
   await expect(page.locator("#import").getByText("Alegem piața după mașina și bugetul tău.")).toBeVisible();
 });
 
@@ -68,6 +77,8 @@ test("every content section ends in its action, visually and in Tab order", asyn
       const section = page.locator(`#${id}`);
       const action = section.getByRole("link", { name: /Cere o ofertă|Sună acum/ });
       await expect(action, `#${id} has no action`).toHaveCount(1);
+      // desktop, sticky section: the action rides in the sticky column (own test below)
+      if (width >= 1024 && (await section.locator(".lg\\:sticky").count()) > 0) continue;
       // last in the DOM (= Tab order)
       const isLast = await action.evaluate((a, sec) => {
         const all = [...sec!.querySelectorAll("a, button, h2, h3, li")];
@@ -79,6 +90,26 @@ test("every content section ends in its action, visually and in Tab order", asyn
       const actionBox = await action.evaluate((a) => a.getBoundingClientRect().bottom + window.scrollY);
       expect(actionBox, `#${id} @${width}: action is above the content's end`).toBeGreaterThanOrEqual(Math.max(...items) - 1);
     }
+  }
+});
+
+test("in a sticky section the action rides in the sticky column and never covers it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  for (const id of ["import", "how"]) {
+    const sticky = page.locator(`#${id} .lg\\:sticky`);
+    const action = page.locator(`#${id}`).getByRole("link", { name: "Cere o ofertă" });
+    await expect(action).toHaveCount(1);
+    expect(await sticky.evaluate((s, a) => s.contains(a), await action.elementHandle())).toBe(true);
+    // scroll to the section's end: nothing in the sticky column may overlap the action
+    await page.locator(`#${id} > div`).nth(1).evaluate((el) => el.scrollIntoView({ block: "end" }));
+    await page.waitForTimeout(300);
+    const a = (await action.boundingBox())!;
+    const others = await sticky.evaluate((s, act) =>
+      [...s.querySelectorAll("h2, p, canvas, [data-testid=step-tracker] > div")]
+        .filter((e) => !e.contains(act as Node))
+        .map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }), await action.elementHandle());
+    for (const o of others) expect(o.bottom <= a.y + 0.5 || o.top >= a.y + a.height - 0.5, `#${id}: overlap`).toBe(true);
   }
 });
 

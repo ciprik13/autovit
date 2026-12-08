@@ -31,3 +31,10 @@ export function contactLinks(): ContactLinks {
 export function mapEmbedUrl(locale: "ro" | "ru"): string {
   return `https://www.google.com/maps?q=${encodeURIComponent(CONTACT.mapsQuery)}&hl=${locale}&z=16&output=embed`;
 }
+
+/** WhatsApp and Viber chats that open with `text` already typed (Telegram has no such link for a person). */
+export function prefilledLinks(text: string): { whatsapp: string; viber: string } {
+  const l = contactLinks();
+  const t = encodeURIComponent(text);
+  return { whatsapp: `${l.whatsapp}?text=${t}`, viber: `${l.viber}&draft=${t}` };
+}

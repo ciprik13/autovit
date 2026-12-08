@@ -35,18 +35,22 @@ test("FAQ: six questions that open and close with the keyboard", async ({ page }
   await page.keyboard.press("Enter");
   await expect(items.first()).not.toHaveAttribute("open", "");
   const faq = page.locator("#faq");
-  await expect(faq.getByRole("heading", { level: 3, name: "Nu ai găsit răspunsul?" })).toBeVisible();
-  await expect(faq.getByRole("link", { name: "+373 68 519 822" })).toHaveAttribute("href", "tel:+37368519822");
-  for (const app of ["Viber", "WhatsApp", "Telegram"]) {
-    await expect(faq.getByRole("link", { name: new RegExp(app) })).toHaveCount(1);
-  }
+  await expect(faq.getByRole("heading", { level: 3, name: "Ai altă întrebare?" })).toBeVisible();
+  await faq.getByLabel("Întrebarea ta").fill("Aduceți din China?");
+  await expect(faq.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute(
+    "href",
+    "https://wa.me/37368519822?text=" + encodeURIComponent("Întrebare de pe site: Aduceți din China?"),
+  );
+  await expect(faq.getByRole("link", { name: /Viber/ })).toHaveAttribute("href", /&draft=%C3%8Entrebare/);
+  // the phone number is not repeated here: it sits in the request block right above
+  await expect(faq.getByRole("link", { name: "+373 68 519 822" })).toHaveCount(0);
 });
 
 test("left columns on desktop: help under the FAQ heading, phone under the Contact heading", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/ro/");
   for (const [id, target] of [
-    ["faq", page.locator("#faq").getByRole("heading", { level: 3, name: "Nu ai găsit răspunsul?" })],
+    ["faq", page.locator("#faq").getByRole("heading", { level: 3, name: "Ai altă întrebare?" })],
     ["contact", page.locator("#contact").getByRole("link", { name: "Sună acum" })],
   ] as const) {
     const h2 = await page.locator(`#${id} h2`).boundingBox();

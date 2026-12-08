@@ -170,8 +170,8 @@
   },
   "faq": {
     "title": "Întrebări frecvente",
-    "helpTitle": "Nu ai găsit răspunsul?",
-    "helpText": "Sună sau scrie-ne pe aplicația preferată.",
+    "helpTitle": "Ai altă întrebare?",
+    "helpText": "Scrie-o aici și trimite-o pe WhatsApp sau Viber: mesajul se deschide gata scris.",
     "items": [
       {
         "q": "Cât costă importul unei mașini?",
@@ -197,7 +197,11 @@
         "q": "Ce se întâmplă dacă mașina ajunge avariată?",
         "a": "La sosire comparăm starea mașinii cu pozele și actele de la preluare. Dacă apar daune noi din transport, le documentăm și ne ocupăm de reclamația către transportator sau asigurător, conform contractului."
       }
-    ]
+    ],
+    "askLabel": "Întrebarea ta",
+    "askPlaceholder": "De exemplu: pot aduce o mașină electrică din China?",
+    "askPrefix": "Întrebare de pe site: ",
+    "askVia": "Trimite pe"
   },
   "contact": {
     "title": "Contact",
