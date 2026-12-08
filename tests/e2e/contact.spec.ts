@@ -10,7 +10,11 @@ test("contact section has the phone, every messenger, TikTok, address, hours and
   await expect(contact.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", "https://t.me/Turik_007");
   await expect(contact.getByRole("link", { name: "TikTok" })).toHaveAttribute("href", "https://www.tiktok.com/@autovit5");
   await expect(contact.getByText("str. Cucorilor 16/1, Chișinău")).toBeVisible();
-  await expect(contact.getByRole("link", { name: "Deschide pe hartă" })).toHaveAttribute(
+  const map = contact.locator("iframe");
+  await expect(map).toHaveAttribute("title", "Harta: str. Cucorilor 16/1, Chișinău");
+  await expect(map).toHaveAttribute("loading", "lazy");
+  await expect(map).toHaveAttribute("src", /^https:\/\/www\.google\.com\/maps\?q=.*&hl=ro&.*output=embed$/);
+  await expect(contact.getByRole("link", { name: "Deschide în Google Maps" })).toHaveAttribute(
     "href",
     "https://www.google.com/maps/search/?api=1&query=str.%20Cucorilor%2016%2F1%2C%20Chi%C8%99in%C4%83u",
   );

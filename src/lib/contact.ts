@@ -26,3 +26,8 @@ export function contactLinks(): ContactLinks {
     map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CONTACT.mapsQuery)}`,
   };
 }
+
+/** Google Maps embed without an API key, labels in the page's language. */
+export function mapEmbedUrl(locale: "ro" | "ru"): string {
+  return `https://www.google.com/maps?q=${encodeURIComponent(CONTACT.mapsQuery)}&hl=${locale}&z=16&output=embed`;
+}
