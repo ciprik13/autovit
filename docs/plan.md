@@ -1746,6 +1746,12 @@ for (const locale of ["ro", "ru"]) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width, height });
       await page.goto(`/${locale}/`);
+      // lazy images below the fold would be blank in a full-page screenshot: load them all first
+      await page.evaluate(async () => {
+        const imgs = [...document.querySelectorAll<HTMLImageElement>("img[loading=lazy]")];
+        imgs.forEach((img) => (img.loading = "eager"));
+        await Promise.all(imgs.map((img) => (img.complete ? null : img.decode().catch(() => null))));
+      });
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: `docs/screenshots/${locale}-${width}.png`, fullPage: true });
     });
@@ -1881,64 +1887,124 @@ export function parseCars(data: unknown): Car[] {
 
 ### Task 13: Sections 3–6
 
-**Files:** Create: `src/components/ImportCountries.tsx`, `src/components/HowItWorks.tsx`, `src/components/Cars.tsx`, `src/components/WhyUs.tsx`. Modify: `src/app/[locale]/page.tsx`.
+**Files:** Create: `src/components/SplitSection.tsx`, `src/components/ImportCountries.tsx`, `src/components/HowItWorks.tsx`, `src/components/Cars.tsx`, `src/components/WhyUs.tsx`, `tests/e2e/sections.spec.ts`, `tests/e2e/layout.spec.ts`. Modify: `src/app/[locale]/page.tsx`, `tests/e2e/screenshots.spec.ts` (load lazy images first).
+
+Changed during execution (design.md §4/§8): the 5/7 split is one shared component, `SplitSection`; no `→` on links; the car list is `relative` because the absolutely positioned `sr-only` text inside a horizontally scrolling list otherwise escapes it and makes the whole page wider than the phone (caught by `layout.spec.ts`).
 
 Section ids used by the nav: `import`, `how`, `cars`, (why has no nav link: `why`), `faq`, `contact`; the form is `cerere`. Every section ends with one clear action (per brief). Exact styling follows `docs/design.md`; the markup below is the required structure.
 
+- [ ] **Step 0: `SplitSection.tsx`**
+```tsx
+import type { ReactNode } from "react";
+
+/**
+ * The page's section layout (docs/design.md §4): on desktop, heading + action in the left 5/12
+ * (optionally sticky), content in the right 7/12. On mobile: heading, content, then the action.
+ * The left wrapper is `display: contents` on mobile, so its heading and action become separate
+ * grid items that `order` can place around the content, without rendering anything twice.
+ */
+export function SplitSection({
+  id,
+  title,
+  action,
+  sticky = false,
+  children,
+}: {
+  id: string;
+  title: string;
+  action?: ReactNode;
+  sticky?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="mx-auto grid max-w-[1200px] gap-y-8 px-5 py-20 md:px-8 lg:grid-cols-12 lg:gap-x-6 lg:gap-y-0 lg:py-32 xl:px-10"
+    >
+      <div className={`contents lg:col-span-5 lg:block ${sticky ? "lg:sticky lg:top-28 lg:self-start" : ""}`}>
+        <h2 id={`${id}-title`} className="order-1 max-w-[18ch] text-balance font-heading text-[1.75rem] font-semibold leading-[1.15] tracking-[0.01em] text-silver-light lg:text-[2.625rem]">
+          {title}
+        </h2>
+        {action && <div className="order-3 lg:mt-10">{action}</div>}
+      </div>
+      <div className="order-2 lg:col-span-7">{children}</div>
+    </section>
+  );
+}
+```
 - [ ] **Step 1: `ImportCountries.tsx`**
 ```tsx
 import type { Dictionary } from "@/lib/i18n";
+import { SplitSection } from "./SplitSection";
 
+/** A route list, not cards: each country name runs into a hairline, with one line under it. */
 export function ImportCountries({ t }: { t: Dictionary }) {
   return (
-    <section id="import" aria-labelledby="import-title" className="mx-auto max-w-6xl px-4 py-20">
-      <h2 id="import-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">
-        {t.import.title}
-      </h2>
-      <dl className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
+    <SplitSection
+      id="import"
+      title={t.import.title}
+      action={
+        <a href="#cerere" className="btn btn-secondary glow">
+          {t.actions.quote}
+        </a>
+      }
+    >
+      <ul>
         {t.import.countries.map((c) => (
-          <div key={c.id} className="border-t border-steel pt-6">
-            <dt className="font-heading text-2xl font-semibold">{c.name}</dt>
-            <dd className="mt-2 max-w-[55ch] text-silver">{c.text}</dd>
-          </div>
+          <li key={c.id} className="py-6 first:pt-0 lg:py-8">
+            <div className="flex items-center gap-6">
+              <h3 className="font-heading text-[1.1875rem] font-semibold lg:text-[1.375rem]">{c.name}</h3>
+              <span aria-hidden="true" className="h-px flex-1 bg-steel" />
+            </div>
+            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg">{c.text}</p>
+          </li>
         ))}
-      </dl>
-      <a href="#cerere" className="mt-10 inline-block font-semibold text-headlight underline-offset-4 hover:underline">
-        {t.actions.quote} →
-      </a>
-    </section>
+      </ul>
+    </SplitSection>
   );
 }
 ```
 - [ ] **Step 2: `HowItWorks.tsx`** (a real sequence → `<ol>`)
 ```tsx
 import type { Dictionary } from "@/lib/i18n";
+import { SplitSection } from "./SplitSection";
 
+/** The page's only numbered element: a real sequence, drawn as stops on a vertical line. */
 export function HowItWorks({ t }: { t: Dictionary }) {
   return (
-    <section id="how" aria-labelledby="how-title" className="mx-auto max-w-6xl px-4 py-20">
-      <h2 id="how-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">
-        {t.how.title}
-      </h2>
-      <ol className="mt-10 space-y-0 border-l border-steel pl-8">
+    <SplitSection
+      id="how"
+      title={t.how.title}
+      sticky
+      action={
+        <a href="#cerere" className="btn btn-secondary glow">
+          {t.actions.quote}
+        </a>
+      }
+    >
+      <ol>
         {t.how.steps.map((s, i) => (
-          <li key={s.title} className="relative pb-10 last:pb-0">
+          <li
+            key={s.title}
+            className="relative pb-10 pl-14 last:pb-0 before:absolute before:bottom-2 before:left-[17.5px] before:top-11 before:w-px before:bg-steel last:before:hidden"
+          >
             <span
               aria-hidden="true"
-              className="absolute -left-[2.85rem] top-0 grid h-9 w-9 place-items-center rounded-full border border-headlight bg-black font-heading text-sm text-headlight"
+              className="absolute left-0 top-0 grid h-9 w-9 place-items-center rounded-full border border-headlight font-heading text-sm font-semibold tabular-nums text-headlight"
             >
               {i + 1}
             </span>
-            <h3 className="font-heading text-xl font-semibold">{s.title}</h3>
-            <p className="mt-1 max-w-[60ch] text-silver">{s.text}</p>
-            <p className="mt-1 text-sm text-headlight">{s.time}</p>
+            <h3 className="pt-1 font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem]">
+              <span className="sr-only">{i + 1}. </span>
+              {s.title}
+            </h3>
+            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg">{s.text}</p>
+            <p className="mt-1 text-sm text-silver lg:text-[0.9375rem]">{s.time}</p>
           </li>
         ))}
       </ol>
-      <a href="#cerere" className="mt-10 inline-block rounded border border-headlight px-6 py-3 font-semibold text-headlight">
-        {t.actions.quote}
-      </a>
-    </section>
+    </SplitSection>
   );
 }
 ```
@@ -1949,29 +2015,53 @@ import { parseCars } from "@/lib/cars";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/locale";
 
+// Validated at build time: a broken edit to content/cars.json fails `npm run build` with the car and field.
 const cars = parseCars(data);
 
+/** The only cards on the page, because cars are objects. Horizontal scroll on mobile, 3 columns on desktop. */
 export function Cars({ t, locale }: { t: Dictionary; locale: Locale }) {
   return (
-    <section id="cars" aria-labelledby="cars-title" className="mx-auto max-w-6xl px-4 py-20">
-      <h2 id="cars-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">
+    <section id="cars" aria-labelledby="cars-title" className="mx-auto max-w-[1200px] py-20 lg:px-10 lg:py-32">
+      <h2
+        id="cars-title"
+        className="max-w-[18ch] px-5 font-heading text-[1.75rem] font-semibold leading-[1.15] tracking-[0.01em] text-silver-light md:px-8 lg:px-0 lg:text-[2.625rem]"
+      >
         {t.cars.title}
       </h2>
-      <ul className="mt-10 flex snap-x gap-6 overflow-x-auto pb-4 md:grid md:grid-cols-3 md:overflow-visible">
+      <ul className="relative mt-8 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 md:scroll-px-8 md:px-8 lg:mt-12 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
         {cars.map((car) => (
-          <li key={car.id} className="w-72 shrink-0 snap-start md:w-auto">
-            <article className="h-full rounded-lg bg-graphite p-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={car.image} alt={car.imageAlt[locale]} width={640} height={400} loading="lazy" className="aspect-[16/10] w-full rounded object-contain" />
+          <li key={car.id} className="w-[min(80vw,320px)] shrink-0 snap-start lg:w-auto">
+            <article className="flex h-full flex-col rounded-xl bg-graphite p-4 lg:p-5">
+              <div className="rounded-lg bg-black/40">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={car.image}
+                  alt={car.imageAlt[locale]}
+                  width={640}
+                  height={400}
+                  loading="lazy"
+                  className="aspect-[16/10] w-full object-contain p-6"
+                />
+              </div>
               <p className="mt-4 text-sm text-headlight">{t.cars.status[car.status]}</p>
-              <h3 className="mt-1 font-heading text-lg font-semibold">{car.model}</h3>
-              <dl className="mt-2 flex gap-6 text-sm text-silver">
-                <div><dt className="inline">{t.cars.year}: </dt><dd className="inline">{car.year}</dd></div>
-                <div><dt className="inline">{t.cars.origin}: </dt><dd className="inline">{t.countryNames[car.origin]}</dd></div>
+              <h3 className="mt-1 font-heading text-[1.1875rem] font-semibold leading-[1.3]">{car.model}</h3>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 text-sm">
+                <div>
+                  <dt className="text-silver">{t.cars.year}</dt>
+                  <dd className="mt-0.5 text-white">{car.year}</dd>
+                </div>
+                <div>
+                  <dt className="text-silver">{t.cars.origin}</dt>
+                  <dd className="mt-0.5 text-white">{t.countryNames[car.origin]}</dd>
+                </div>
               </dl>
-              <p className="mt-3 font-semibold">{t.cars.priceOnRequest}</p>
-              <a href="#cerere" className="mt-3 inline-block text-sm text-headlight underline underline-offset-4">
-                {t.cars.askAbout}<span className="sr-only">: {car.model}</span>
+              <p className="mt-4 font-semibold">{t.cars.priceOnRequest}</p>
+              <a
+                href="#cerere"
+                className="glow mt-auto self-start rounded pt-3 text-sm text-headlight underline underline-offset-4"
+              >
+                {t.cars.askAbout}
+                <span className="sr-only">: {car.model}</span>
               </a>
             </article>
           </li>
@@ -1985,30 +2075,100 @@ export function Cars({ t, locale }: { t: Dictionary; locale: Locale }) {
 ```tsx
 import type { Dictionary } from "@/lib/i18n";
 import { contactLinks } from "@/lib/contact";
+import { SplitSection } from "./SplitSection";
 
+/** Four short, concrete points as plain text: no icons, no boxes. */
 export function WhyUs({ t }: { t: Dictionary }) {
   return (
-    <section id="why" aria-labelledby="why-title" className="mx-auto max-w-6xl px-4 py-20">
-      <h2 id="why-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">
-        {t.why.title}
-      </h2>
-      <ul className="mt-10 grid gap-8 md:grid-cols-2">
+    <SplitSection
+      id="why"
+      title={t.why.title}
+      action={
+        <a href={contactLinks().tel} className="btn btn-primary glow">
+          {t.actions.call}
+        </a>
+      }
+    >
+      <ul className="grid gap-x-10 gap-y-10 md:grid-cols-2">
         {t.why.points.map((p) => (
           <li key={p.title}>
-            <h3 className="font-heading text-xl font-semibold">{p.title}</h3>
-            <p className="mt-2 max-w-[55ch] text-silver">{p.text}</p>
+            <h3 className="font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem]">{p.title}</h3>
+            <p className="mt-2 max-w-[45ch] text-silver lg:text-lg">{p.text}</p>
           </li>
         ))}
       </ul>
-      <a href={contactLinks().tel} className="mt-10 inline-block rounded bg-signal-red px-6 py-3 font-semibold text-white">
-        {t.actions.call}
-      </a>
-    </section>
+    </SplitSection>
   );
 }
 ```
 - [ ] **Step 5:** Add to `page.tsx` inside `<main>`, after `<Hero>`: `<ImportCountries t={t} />`, `<HowItWorks t={t} />`, `<Cars t={t} locale={locale} />`, `<WhyUs t={t} />`.
-- [ ] **Step 6: Verify** — `npm run lint && npm test && npm run build && npm run test:e2e` — Expected: all pass; new screenshots.
+- [ ] **Step 6: Tests** — `tests/e2e/sections.spec.ts`:
+```ts
+import { expect, test } from "@playwright/test";
+import cars from "../../content/cars.json";
+
+test("countries: four rows with a heading each", async ({ page }) => {
+  await page.goto("/ro/");
+  const section = page.locator("#import");
+  await expect(section.getByRole("heading", { level: 2, name: "De unde aducem" })).toBeVisible();
+  await expect(section.getByRole("heading", { level: 3 })).toHaveText(["SUA", "Europa", "Coreea de Sud", "China"]);
+});
+
+test("steps are an ordered list of six", async ({ page }) => {
+  await page.goto("/ro/");
+  const steps = page.locator("#how ol > li");
+  await expect(steps).toHaveCount(6);
+  await expect(steps.first().getByRole("heading", { level: 3 })).toHaveText("1. Cererea și bugetul");
+});
+
+test("one card per car in content/cars.json", async ({ page }) => {
+  await page.goto("/ro/");
+  await expect(page.locator("#cars article")).toHaveCount(cars.length);
+  const first = page.locator("#cars article").first();
+  await expect(first.getByText("Preț la cerere")).toBeVisible();
+  await expect(first.getByRole("link", { name: /Întreabă de această mașină/ })).toHaveAttribute("href", "#cerere");
+});
+
+test("every content section ends in an action", async ({ page }) => {
+  await page.goto("/ro/");
+  for (const id of ["import", "how", "why"]) {
+    const action = page.locator(`#${id}`).getByRole("link", { name: /Cere o ofertă|Sună acum/ });
+    await expect(action, `#${id} has no action`).toHaveCount(1);
+  }
+});
+
+test("on mobile the action comes after the content", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/ro/");
+  const lastRow = await page.locator("#import li").last().boundingBox();
+  const action = await page.locator("#import").getByRole("link", { name: "Cere o ofertă" }).boundingBox();
+  expect(action!.y).toBeGreaterThan(lastRow!.y);
+});
+```
+`tests/e2e/layout.spec.ts`:
+```ts
+import { expect, test } from "@playwright/test";
+
+// A page wider than the screen scrolls sideways on phones. Absolutely positioned children of a
+// scrolling strip (e.g. sr-only text) can escape it, so check the document, not just sections.
+for (const [width, height] of [
+  [360, 780],
+  [768, 1024],
+  [1024, 768],
+  [1440, 900],
+  [740, 360],
+]) {
+  test(`no horizontal overflow at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const locale of ["ro", "ru"]) {
+      await page.goto(`/${locale}/`);
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(scrollWidth, `/${locale}/ is wider than the screen`).toBeLessThanOrEqual(width);
+    }
+  });
+}
+```
+Verify: `npm run lint && npm test && npm run build && npm run test:e2e && npm run screenshots` — Expected: all pass; new screenshots.
 - [ ] **Step 7:** `git add -A && git commit -m "feat: add import, steps, cars and why-us sections"`
 
 **CHECKPOINT — Phase 4.** Show screenshots at 360/768/1024/1440, run `requesting-code-review`. Wait for "OK".

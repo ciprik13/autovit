@@ -1,0 +1,29 @@
+import type { Dictionary } from "@/lib/i18n";
+import { SplitSection } from "./SplitSection";
+
+/** A route list, not cards: each country name runs into a hairline, with one line under it. */
+export function ImportCountries({ t }: { t: Dictionary }) {
+  return (
+    <SplitSection
+      id="import"
+      title={t.import.title}
+      action={
+        <a href="#cerere" className="btn btn-secondary glow">
+          {t.actions.quote}
+        </a>
+      }
+    >
+      <ul>
+        {t.import.countries.map((c) => (
+          <li key={c.id} className="py-6 first:pt-0 lg:py-8">
+            <div className="flex items-center gap-6">
+              <h3 className="font-heading text-[1.1875rem] font-semibold lg:text-[1.375rem]">{c.name}</h3>
+              <span aria-hidden="true" className="h-px flex-1 bg-steel" />
+            </div>
+            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg">{c.text}</p>
+          </li>
+        ))}
+      </ul>
+    </SplitSection>
+  );
+}

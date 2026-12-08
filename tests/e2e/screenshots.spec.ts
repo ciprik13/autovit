@@ -20,6 +20,12 @@ for (const locale of ["ro", "ru"]) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width, height });
       await page.goto(`/${locale}/`);
+      // lazy images below the fold would be blank in a full-page screenshot: load them all first
+      await page.evaluate(async () => {
+        const imgs = [...document.querySelectorAll<HTMLImageElement>("img[loading=lazy]")];
+        imgs.forEach((img) => (img.loading = "eager"));
+        await Promise.all(imgs.map((img) => (img.complete ? null : img.decode().catch(() => null))));
+      });
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: `docs/screenshots/${locale}-${width}.png`, fullPage: true });
     });
