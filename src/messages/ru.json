@@ -1,213 +1,214 @@
 {
   "meta": {
-    "title": "Auto VIT — import auto la comandă din SUA, Europa, Coreea de Sud și China",
-    "description": "Aducem în Moldova mașina pe care o vrei, din SUA, Europa, Coreea de Sud sau China. Ne ocupăm de cumpărare, transport, vămuire și înmatriculare."
+    "title": "Auto VIT — пригон авто на заказ из США, Европы, Южной Кореи и Китая",
+    "description": "Привезём в Молдову автомобиль, который вы хотите, из США, Европы, Южной Кореи или Китая. Берём на себя покупку, доставку, растаможку и регистрацию."
   },
-  "skipLink": "Sari la conținut",
+  "skipLink": "Перейти к содержимому",
   "nav": {
-    "label": "Navigare principală",
-    "import": "Import",
-    "how": "Cum lucrăm",
-    "cars": "Mașini",
-    "faq": "Întrebări",
-    "contact": "Contact",
-    "openMenu": "Deschide meniul",
-    "closeMenu": "Închide meniul",
-    "language": "Limba site-ului",
-    "footerLabel": "Navigare în subsol"
+    "label": "Основная навигация",
+    "import": "Импорт",
+    "how": "Как мы работаем",
+    "cars": "Автомобили",
+    "faq": "Вопросы",
+    "contact": "Контакты",
+    "openMenu": "Открыть меню",
+    "closeMenu": "Закрыть меню",
+    "language": "Язык сайта",
+    "footerLabel": "Навигация в подвале"
   },
   "actions": {
-    "call": "Sună acum",
-    "quote": "Cere o ofertă",
-    "send": "Trimite cererea",
-    "sending": "Se trimite…"
+    "call": "Позвонить",
+    "quote": "Запросить предложение",
+    "send": "Отправить заявку",
+    "sending": "Отправляем…"
   },
   "hero": {
-    "title": "Mașina pe care o vrei, adusă din străinătate",
-    "lead": "Găsim, cumpărăm și aducem mașina din SUA, Europa, Coreea de Sud sau China. Tu primești cheile în Moldova.",
-    "videoLabel": "Logo Auto VIT cu farurile aprinzându-se"
+    "title": "Автомобиль, который вы хотите, — из-за границы",
+    "lead": "Найдём, купим и привезём автомобиль из США, Европы, Южной Кореи или Китая. Вы получаете ключи в Молдове.",
+    "videoLabel": "Логотип Auto VIT с включающимися фарами"
   },
   "import": {
-    "title": "De unde aducem",
+    "title": "Откуда мы привозим",
     "countries": [
       {
         "id": "usa",
-        "name": "SUA",
-        "text": "[PLACEHOLDER] Licitații și dealeri; modele populare."
+        "name": "США",
+        "text": "[PLACEHOLDER] Аукционы и дилеры; популярные модели."
       },
       {
         "id": "europe",
-        "name": "Europa",
-        "text": "[PLACEHOLDER] Dealeri și licitații; modele populare."
+        "name": "Европа",
+        "text": "[PLACEHOLDER] Дилеры и аукционы; популярные модели."
       },
       {
         "id": "korea",
-        "name": "Coreea de Sud",
-        "text": "[PLACEHOLDER] Dealeri și licitații; modele populare."
+        "name": "Южная Корея",
+        "text": "[PLACEHOLDER] Дилеры и аукционы; популярные модели."
       },
       {
         "id": "china",
-        "name": "China",
-        "text": "[PLACEHOLDER] Dealeri; modele populare."
+        "name": "Китай",
+        "text": "[PLACEHOLDER] Дилеры; популярные модели."
       }
     ]
   },
   "how": {
-    "title": "Cum lucrăm",
+    "title": "Как мы работаем",
     "steps": [
       {
-        "title": "Cererea și bugetul",
-        "text": "Ne spui ce mașină vrei și cât vrei să cheltui.",
-        "time": "[PLACEHOLDER] termen"
+        "title": "Заявка и бюджет",
+        "text": "Вы говорите, какой автомобиль хотите и на какую сумму рассчитываете.",
+        "time": "[PLACEHOLDER] срок"
       },
       {
-        "title": "Căutare și selecție",
-        "text": "Căutăm variante potrivite și ți le arătăm înainte de cumpărare.",
-        "time": "[PLACEHOLDER] termen"
+        "title": "Поиск и подбор",
+        "text": "Ищем подходящие варианты и показываем их вам до покупки.",
+        "time": "[PLACEHOLDER] срок"
       },
       {
-        "title": "Cumpărare sau licitație",
-        "text": "Cumpărăm mașina aleasă de la dealer sau la licitație.",
-        "time": "[PLACEHOLDER] termen"
+        "title": "Покупка или аукцион",
+        "text": "Покупаем выбранный автомобиль у дилера или на аукционе.",
+        "time": "[PLACEHOLDER] срок"
       },
       {
-        "title": "Transport",
-        "text": "Organizăm transportul până în Moldova.",
-        "time": "[PLACEHOLDER] termen"
+        "title": "Доставка",
+        "text": "Организуем доставку до Молдовы.",
+        "time": "[PLACEHOLDER] срок"
       },
       {
-        "title": "Vămuire",
-        "text": "Ne ocupăm de actele vamale și de plata taxelor.",
-        "time": "[PLACEHOLDER] termen"
+        "title": "Растаможка",
+        "text": "Оформляем таможенные документы и оплату пошлин.",
+        "time": "[PLACEHOLDER] срок"
       },
       {
-        "title": "Predare în Moldova",
-        "text": "Primești mașina și actele, gata de înmatriculare.",
-        "time": "[PLACEHOLDER] termen"
+        "title": "Передача в Молдове",
+        "text": "Вы получаете автомобиль и документы, готовые к регистрации.",
+        "time": "[PLACEHOLDER] срок"
       }
     ]
   },
   "cars": {
-    "title": "Mașini aduse și disponibile",
-    "priceOnRequest": "Preț la cerere",
-    "year": "An",
-    "origin": "Origine",
+    "title": "Привезённые и доступные автомобили",
+    "priceOnRequest": "Цена по запросу",
+    "year": "Год",
+    "origin": "Откуда",
     "status": {
-      "available": "Disponibilă acum",
-      "delivered": "Adusă pentru client",
-      "offer": "Poate fi adusă la comandă"
+      "available": "Доступен сейчас",
+      "delivered": "Привезён для клиента",
+      "offer": "Можно привезти под заказ"
     },
-    "askAbout": "Întreabă de această mașină",
-    "mileage": "Rulaj",
-    "engine": "Motor",
-    "priceEstimate": "Preț estimativ, la cheie în Moldova"
+    "askAbout": "Спросить об этом автомобиле",
+    "mileage": "Пробег",
+    "engine": "Двигатель",
+    "priceEstimate": "Ориентировочная цена, под ключ в Молдове"
   },
   "countryNames": {
-    "usa": "SUA",
-    "europe": "Europa",
-    "korea": "Coreea de Sud",
-    "china": "China",
-    "any": "Oricare"
+    "usa": "США",
+    "europe": "Европа",
+    "korea": "Южная Корея",
+    "china": "Китай",
+    "any": "Любая"
   },
   "why": {
-    "title": "De ce Auto VIT",
+    "title": "Почему Auto VIT",
     "points": [
       {
-        "title": "[PLACEHOLDER] Costuri transparente",
-        "text": "[PLACEHOLDER] Vezi fiecare cost înainte de cumpărare."
+        "title": "[PLACEHOLDER] Прозрачные расходы",
+        "text": "[PLACEHOLDER] Вы видите каждую статью расходов до покупки."
       },
       {
-        "title": "[PLACEHOLDER] Vămuire și înmatriculare",
-        "text": "[PLACEHOLDER] Ne ocupăm de acte până la numere."
+        "title": "[PLACEHOLDER] Растаможка и регистрация",
+        "text": "[PLACEHOLDER] Берём на себя документы до получения номеров."
       },
       {
-        "title": "[PLACEHOLDER] O singură persoană de contact",
-        "text": "[PLACEHOLDER] Vorbești direct cu Vitalie, de la cerere la predare."
+        "title": "[PLACEHOLDER] Один контакт",
+        "text": "[PLACEHOLDER] Вы общаетесь напрямую с Виталием — от заявки до передачи."
       },
       {
-        "title": "[PLACEHOLDER] Patru piețe",
-        "text": "[PLACEHOLDER] Alegem piața unde mașina ta e mai avantajoasă."
+        "title": "[PLACEHOLDER] Четыре рынка",
+        "text": "[PLACEHOLDER] Выбираем рынок, где ваш автомобиль выгоднее."
       }
     ]
   },
   "form": {
-    "title": "Trimite o cerere",
-    "lead": "Completează formularul și te sunăm înapoi în orele de lucru.",
-    "altTitle": "Preferi să vorbești?",
-    "altText": "Sună sau scrie-ne direct, răspundem în orele de lucru.",
+    "title": "Оставить заявку",
+    "lead": "Заполните форму, и мы перезвоним вам в рабочее время.",
+    "altTitle": "Удобнее поговорить?",
+    "altText": "Позвоните или напишите нам напрямую — ответим в рабочее время.",
     "fields": {
-      "name": "Nume",
-      "phone": "Telefon",
-      "car": "Marca și modelul dorit",
-      "budget": "Buget",
-      "country": "Țara de origine (opțional)",
-      "message": "Mesaj (opțional)"
+      "name": "Имя",
+      "phone": "Телефон",
+      "car": "Желаемая марка и модель",
+      "budget": "Бюджет",
+      "country": "Страна (необязательно)",
+      "message": "Сообщение (необязательно)"
     },
     "hints": {
-      "phone": "De exemplu: +373 68 519 822",
-      "budget": "De exemplu: 15 000 €"
+      "phone": "Например: +373 68 519 822",
+      "budget": "Например: 15 000 €"
     },
     "errors": {
-      "required": "Completează acest câmp.",
-      "tooShort": "Textul este prea scurt.",
-      "tooLong": "Textul este prea lung.",
-      "invalidPhone": "Scrie un număr de telefon valid, de exemplu +373 68 519 822.",
-      "invalidCountry": "Alege o țară din listă."
+      "required": "Заполните это поле.",
+      "tooShort": "Слишком короткий текст.",
+      "tooLong": "Слишком длинный текст.",
+      "invalidPhone": "Введите правильный номер телефона, например +373 68 519 822.",
+      "invalidCountry": "Выберите страну из списка."
     },
-    "success": "Cererea a fost trimisă. Te contactăm în curând.",
-    "failure": "Cererea nu a fost trimisă. Încearcă din nou sau sună la +373 68 519 822.",
-    "countryEmpty": "Alege țara",
-    "consent": "Trimițând cererea, ești de acord cu"
+    "success": "Заявка отправлена. Мы скоро свяжемся с вами.",
+    "failure": "Заявка не отправлена. Попробуйте ещё раз или позвоните по номеру +373 68 519 822.",
+    "countryEmpty": "Выберите страну",
+    "consent": "Отправляя заявку, вы соглашаетесь с",
+    "consentLink": "политикой конфиденциальности"
   },
   "faq": {
-    "title": "Întrebări frecvente",
+    "title": "Частые вопросы",
     "items": [
       {
-        "q": "Cât costă importul unei mașini?",
+        "q": "Сколько стоит пригон автомобиля?",
         "a": "[PLACEHOLDER]"
       },
       {
-        "q": "Cât durează până primesc mașina?",
+        "q": "Сколько времени занимает доставка?",
         "a": "[PLACEHOLDER]"
       },
       {
-        "q": "Ce documente sunt necesare?",
+        "q": "Какие документы нужны?",
         "a": "[PLACEHOLDER]"
       },
       {
-        "q": "Cum se face plata?",
+        "q": "Как происходит оплата?",
         "a": "[PLACEHOLDER]"
       },
       {
-        "q": "Mașina are garanție?",
+        "q": "Есть ли гарантия на автомобиль?",
         "a": "[PLACEHOLDER]"
       },
       {
-        "q": "Ce se întâmplă dacă mașina ajunge avariată?",
+        "q": "Что будет, если автомобиль приедет повреждённым?",
         "a": "[PLACEHOLDER]"
       }
     ]
   },
   "contact": {
-    "title": "Contact",
-    "phone": "Telefon",
-    "address": "Adresa",
-    "addressValue": "str. Cucorilor 16/1, Chișinău",
-    "hours": "Program",
+    "title": "Контакты",
+    "phone": "Телефон",
+    "address": "Адрес",
+    "addressValue": "ул. Кукорилор 16/1, Кишинёв",
+    "hours": "Время работы",
     "hoursValue": [
-      "Lun–Vin 09:00–18:00",
-      "Sâm 10:00–14:00",
-      "Dum închis"
+      "Пн–Пт 09:00–18:00",
+      "Сб 10:00–14:00",
+      "Вс выходной"
     ],
-    "map": "Deschide pe hartă",
-    "writeOn": "Scrie-ne pe"
+    "map": "Открыть на карте",
+    "writeOn": "Написать в"
   },
   "footer": {
     "rights": "© 2026 Auto VIT",
-    "privacy": "Politica de confidențialitate"
+    "privacy": "Политика конфиденциальности"
   },
   "privacy": {
-    "title": "Politica de confidențialitate",
-    "body": "[PLACEHOLDER] Textul politicii de confidențialitate: ce date colectează formularul (nume, telefon, mașina dorită, buget, mesaj), în ce scop și cât timp le păstrăm."
+    "title": "Политика конфиденциальности",
+    "body": "[PLACEHOLDER] Текст политики конфиденциальности: какие данные собирает форма (имя, телефон, желаемый автомобиль, бюджет, сообщение), для чего и как долго мы их храним."
   }
 }

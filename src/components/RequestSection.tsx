@@ -31,7 +31,7 @@ export function RequestSection({ t, locale }: { t: Dictionary; locale: Locale })
       <RequestForm
         form={t.form}
         actions={{ send: t.actions.send, sending: t.actions.sending }}
-        privacyLabel={t.footer.privacy}
+        privacyLabel={t.form.consentLink}
         countryNames={t.countryNames}
         locale={locale}
       />

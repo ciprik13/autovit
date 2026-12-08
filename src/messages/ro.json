@@ -157,7 +157,8 @@
     "success": "Cererea a fost trimisă. Te contactăm în curând.",
     "failure": "Cererea nu a fost trimisă. Încearcă din nou sau sună la +373 68 519 822.",
     "countryEmpty": "Alege țara",
-    "consent": "Trimițând cererea, ești de acord cu"
+    "consent": "Trimițând cererea, ești de acord cu",
+    "consentLink": "Politica de confidențialitate"
   },
   "faq": {
     "title": "Întrebări frecvente",

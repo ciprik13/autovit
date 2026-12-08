@@ -148,3 +148,26 @@ test("the country list starts with a readable empty choice", async ({ page }) =>
   await page.goto("/ro/#cerere");
   await expect(page.getByLabel("Țara de origine (opțional)").locator("option").first()).toHaveText("Alege țara");
 });
+
+test("the Russian page speaks Russian in the form, errors and consent line", async ({ page }) => {
+  await page.goto("/ru/#cerere");
+  await page.getByRole("button", { name: "Отправить заявку" }).click();
+  await expect(page.locator("#name-error")).toHaveText(/Заполните это поле\./);
+  await expect(page.getByLabel("Имя")).toBeFocused();
+  const form = page.locator("#cerere form");
+  await expect(form.getByText(/Отправляя заявку, вы соглашаетесь с/)).toBeVisible();
+  await expect(form.getByRole("link", { name: "политикой конфиденциальности" })).toHaveAttribute("href", "/ru/confidentialitate/");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Политика конфиденциальности" })).toBeVisible();
+});
+
+test("no Romanian is left on the Russian page except names and placeholders", async ({ page }) => {
+  await page.goto("/ru/");
+  const text = await page.locator("body").innerText();
+  // Romanian-only letters (ă, ș, ț, î, â) may appear only in the street name kept for the map and in the language switch
+  const leftovers = text
+    .split("\n")
+    .filter((l) => /[ăâîșțĂÂÎȘȚ]/.test(l))
+    .filter((l) => !/Cucorilor|Chișinău/.test(l))
+    .filter((l) => l.trim() !== "Română"); // the language switch names each language in itself
+  expect(leftovers).toEqual([]);
+});
