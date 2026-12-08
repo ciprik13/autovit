@@ -29,6 +29,14 @@
   },
   "import": {
     "title": "De unde aducem",
+    "intro": "Alegem piața după mașina și bugetul tău.",
+    "map": {
+      "usa": "SUA",
+      "europe": "Europa",
+      "korea": "Coreea",
+      "china": "China",
+      "home": "Chișinău"
+    },
     "countries": [
       {
         "id": "usa",
@@ -162,6 +170,8 @@
   },
   "faq": {
     "title": "Întrebări frecvente",
+    "helpTitle": "Nu ai găsit răspunsul?",
+    "helpText": "Sună sau scrie-ne pe aplicația preferată.",
     "items": [
       {
         "q": "Cât costă importul unei mașini?",

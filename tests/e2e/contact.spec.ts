@@ -30,7 +30,31 @@ test("FAQ: six questions that open and close with the keyboard", async ({ page }
   await expect(items.first()).toHaveAttribute("open", "");
   await page.keyboard.press("Enter");
   await expect(items.first()).not.toHaveAttribute("open", "");
-  await expect(page.locator("#faq").getByRole("link", { name: "Cere o ofertă" })).toHaveAttribute("href", "#cerere");
+  const faq = page.locator("#faq");
+  await expect(faq.getByRole("heading", { level: 3, name: "Nu ai găsit răspunsul?" })).toBeVisible();
+  await expect(faq.getByRole("link", { name: "+373 68 519 822" })).toHaveAttribute("href", "tel:+37368519822");
+  for (const app of ["Viber", "WhatsApp", "Telegram"]) {
+    await expect(faq.getByRole("link", { name: new RegExp(app) })).toHaveCount(1);
+  }
+});
+
+test("left columns on desktop: help under the FAQ heading, phone under the Contact heading", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  for (const [id, target] of [
+    ["faq", page.locator("#faq").getByRole("heading", { level: 3, name: "Nu ai găsit răspunsul?" })],
+    ["contact", page.locator("#contact").getByRole("link", { name: "Sună acum" })],
+  ] as const) {
+    const h2 = await page.locator(`#${id} h2`).boundingBox();
+    const el = await target.boundingBox();
+    const content = await page.locator(`#${id} > div`).nth(1).boundingBox();
+    // same column as the heading, below it, left of the content
+    expect(Math.abs(el!.x - h2!.x), `#${id}: not under the heading`).toBeLessThan(2);
+    expect(el!.y, `#${id}: above the heading`).toBeGreaterThan(h2!.y + h2!.height);
+    expect(el!.x + el!.width, `#${id}: overlaps the content`).toBeLessThanOrEqual(content!.x);
+    // and in the top part of the section, not pushed to its bottom
+    expect(el!.y - h2!.y, `#${id}: too far below the heading`).toBeLessThan(400);
+  }
 });
 
 test("footer repeats the links and the contacts", async ({ page }) => {

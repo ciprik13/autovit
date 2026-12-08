@@ -1,12 +1,20 @@
 import type { Dictionary } from "@/lib/i18n";
+import { RouteMap } from "./RouteMap";
 import { SplitSection } from "./SplitSection";
 
-/** A route list, not cards: each country name runs into a hairline, with one line under it. */
+/**
+ * A route list, not cards: each country name runs into a hairline, with one line under it.
+ * Left (desktop, sticky): the routes drawn converging on Chișinău.
+ */
 export function ImportCountries({ t }: { t: Dictionary }) {
   return (
     <SplitSection
       id="import"
       title={t.import.title}
+      intro={<p className="lg:text-lg lg:leading-[1.6]">{t.import.intro}</p>}
+      aside={<RouteMap labels={t.import.map} />}
+      asideDesktopOnly
+      sticky
       action={
         <a href="#cerere" className="btn btn-secondary glow">
           {t.actions.quote}

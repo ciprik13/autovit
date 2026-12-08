@@ -1,13 +1,19 @@
 import type { Dictionary } from "@/lib/i18n";
 import { SplitSection } from "./SplitSection";
+import { StepTracker } from "./StepTracker";
 
-/** The page's only numbered element: a real sequence, drawn as stops on a vertical line. */
+/**
+ * The page's only numbered element: a real sequence, drawn as stops on a vertical line.
+ * Left (desktop, sticky): the same six steps in small; the one being read lights up.
+ */
 export function HowItWorks({ t }: { t: Dictionary }) {
   return (
     <SplitSection
       id="how"
       title={t.how.title}
       sticky
+      aside={<StepTracker steps={t.how.steps.map((s) => s.title)} listSelector="#how ol > li" />}
+      asideDesktopOnly
       action={
         <a href="#cerere" className="btn btn-secondary glow">
           {t.actions.quote}

@@ -8,6 +8,36 @@ test("countries: four rows with a heading each", async ({ page }) => {
   await expect(section.getByRole("heading", { level: 3 })).toHaveText(["SUA", "Europa", "Coreea de Sud", "China"]);
 });
 
+test("countries: the route drawing shows on desktop only", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  const map = page.locator("#import svg");
+  await expect(map).toBeVisible();
+  await expect(map).toHaveAttribute("aria-hidden", "true");
+  for (const label of ["SUA", "Europa", "Coreea", "China", "Chișinău"]) {
+    await expect(map.getByText(label, { exact: true })).toHaveCount(1);
+  }
+  await expect(page.locator("#import").getByText("Alegem piața după mașina și bugetul tău.")).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 780 });
+  await expect(map).toBeHidden();
+  await expect(page.locator("#import").getByText("Alegem piața după mașina și bugetul tău.")).toBeVisible();
+});
+
+test("steps: the small list lights the step being read", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  const tracker = page.getByTestId("step-tracker");
+  await expect(tracker).toBeVisible();
+  await expect(tracker).toHaveAttribute("aria-hidden", "true");
+  await expect(tracker.locator("[data-active]")).toHaveText(/Cererea și bugetul/);
+  const last = page.locator("#how ol > li").last();
+  await last.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(tracker.locator("[data-active]")).toHaveText(/Predare în Moldova/);
+  await expect(tracker.locator("[data-active]")).toHaveCount(1);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await expect(tracker).toBeHidden();
+});
+
 test("steps are an ordered list of six", async ({ page }) => {
   await page.goto("/ro/");
   const steps = page.locator("#how ol > li");
