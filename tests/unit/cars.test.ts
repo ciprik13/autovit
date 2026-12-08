@@ -61,4 +61,9 @@ describe("parseCars", () => {
   it("rejects duplicate ids", () => {
     expect(() => parseCars([good, good])).toThrow(/duplicate id/);
   });
+  it("accepts a TikTok post as source and rejects any other address", () => {
+    const base = parseCars([{ id: "a", model: "M", year: 2020, origin: "usa", status: "offer", image: "/cars/a.webp", imageAlt: { ro: "a", ru: "a" } }])[0];
+    expect(parseCars([{ ...base, source: "https://www.tiktok.com/@autovit5/video/7400000000000000000" }])[0].source).toMatch(/tiktok/);
+    expect(() => parseCars([{ ...base, source: "https://example.com/x" }])).toThrow(/invalid source/);
+  });
 });

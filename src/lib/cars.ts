@@ -14,6 +14,8 @@ export type Car = {
   engine?: { ro: string; ru: string };
   /** estimated price, turnkey in Moldova, whole euros */
   priceEur?: number;
+  /** the TikTok post the card was made from; lets the weekly import skip posts it already added */
+  source?: string;
 };
 
 export const STATUSES = ["available", "delivered", "offer"] as const;
@@ -55,6 +57,9 @@ export function parseCars(data: unknown): Car[] {
       fail("engine (needs ro and ru)");
     }
     if (c.priceEur !== undefined && !isWhole(c.priceEur, 1)) fail("priceEur (whole euros, e.g. 23800)");
+    if (c.source !== undefined && !(isText(c.source) && /^https:\/\/(www\.)?tiktok\.com\//.test(c.source as string))) {
+      fail("source (a https://www.tiktok.com/... post link)");
+    }
     return c as unknown as Car;
   });
 }
