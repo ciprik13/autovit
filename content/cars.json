@@ -1,0 +1,29 @@
+[
+  {
+    "id": "placeholder-1",
+    "model": "[PLACEHOLDER] Marca Model",
+    "year": 2022,
+    "origin": "usa",
+    "status": "delivered",
+    "image": "/brand/car.svg",
+    "imageAlt": { "ro": "[PLACEHOLDER] Fotografia mașinii", "ru": "[PLACEHOLDER] Фото автомобиля" }
+  },
+  {
+    "id": "placeholder-2",
+    "model": "[PLACEHOLDER] Marca Model",
+    "year": 2021,
+    "origin": "korea",
+    "status": "delivered",
+    "image": "/brand/car.svg",
+    "imageAlt": { "ro": "[PLACEHOLDER] Fotografia mașinii", "ru": "[PLACEHOLDER] Фото автомобиля" }
+  },
+  {
+    "id": "placeholder-3",
+    "model": "[PLACEHOLDER] Marca Model",
+    "year": 2023,
+    "origin": "europe",
+    "status": "available",
+    "image": "/brand/car.svg",
+    "imageAlt": { "ro": "[PLACEHOLDER] Fotografia mașinii", "ru": "[PLACEHOLDER] Фото автомобиля" }
+  }
+]

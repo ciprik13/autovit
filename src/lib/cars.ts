@@ -1,0 +1,36 @@
+export const ORIGINS = ["usa", "europe", "korea", "china"] as const;
+export type Origin = (typeof ORIGINS)[number];
+
+export type Car = {
+  id: string;
+  model: string;
+  year: number;
+  origin: Origin;
+  status: "available" | "delivered";
+  image: string;
+  imageAlt: { ro: string; ru: string };
+};
+
+const isText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
+
+export function parseCars(data: unknown): Car[] {
+  if (!Array.isArray(data)) throw new Error("cars.json must be an array");
+  const ids = new Set<string>();
+  return data.map((raw, i) => {
+    const c = raw as Record<string, unknown>;
+    const fail = (field: string) => {
+      throw new Error(`cars.json: car ${i} has an invalid ${field}`);
+    };
+    if (!isText(c.id)) fail("id");
+    if (ids.has(c.id as string)) throw new Error(`cars.json: duplicate id "${c.id}"`);
+    ids.add(c.id as string);
+    if (!isText(c.model)) fail("model");
+    if (!Number.isInteger(c.year) || (c.year as number) < 1990 || (c.year as number) > 2100) fail("year");
+    if (!ORIGINS.includes(c.origin as Origin)) fail("origin");
+    if (c.status !== "available" && c.status !== "delivered") fail("status");
+    if (!isText(c.image) || !(c.image as string).startsWith("/")) fail("image");
+    const alt = c.imageAlt as Record<string, unknown> | undefined;
+    if (!alt || !isText(alt.ro) || !isText(alt.ru)) fail("imageAlt");
+    return c as unknown as Car;
+  });
+}
