@@ -176,3 +176,12 @@ html {
     transition: box-shadow 150ms ease-out;
   }
 }
+
+/* Phones and tablets in portrait: the headline sits on the video's black lower part, never on the logo.
+   The video is min(100vw, 56.25svh) wide and 16/9 of that tall; its logo ends at ~61% of the height,
+   so the first row reserves 63% of the video. A longer title (Russian) makes the hero grow downward instead. */
+@media (max-width: 1023px) and (orientation: portrait) {
+  .hero-grid {
+    grid-template-rows: minmax(calc(min(100vw, 56.25svh) * 16 / 9 * 0.63), 1fr) auto auto auto;
+  }
+}

@@ -48,3 +48,21 @@ test("the video never crops the logo on a narrow phone", async ({ page }) => {
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(360);
 });
+
+for (const locale of ["ro", "ru"]) {
+  for (const [width, height] of [
+    [360, 780],
+    [390, 844],
+    [768, 1024],
+  ]) {
+    test(`/${locale}/ @${width}: the headline never covers the logo in the video`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/${locale}/`);
+      const poster = await page.getByRole("img", { name: /farurile|фарами/ }).boundingBox();
+      const title = await page.locator("#hero-title").boundingBox();
+      // the logo (car + wordmark + tagline) ends at 61.3% of the frame's height (measured from the poster)
+      const logoBottom = poster!.y + poster!.height * 0.62;
+      expect(title!.y, `headline starts at ${Math.round(title!.y)}, logo ends at ${Math.round(logoBottom)}`).toBeGreaterThanOrEqual(logoBottom);
+    });
+  }
+}

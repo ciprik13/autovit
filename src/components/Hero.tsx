@@ -15,7 +15,7 @@ export function Hero({ t }: { t: Dictionary }) {
   const links = contactLinks();
   return (
     <section aria-labelledby="hero-title" className="relative overflow-clip">
-      <div className="mx-auto grid max-w-[1200px] grid-rows-[1fr_auto_auto_auto] lg:min-h-svh lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto_auto_auto_1fr] lg:gap-x-6 lg:px-10 lg:pt-20">
+      <div className="hero-grid mx-auto grid max-w-[1200px] grid-rows-[1fr_auto_auto_auto] lg:min-h-svh lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto_auto_auto_1fr] lg:gap-x-6 lg:px-10 lg:pt-20">
         <h1
           id="hero-title"
           className="text-metal relative z-10 col-start-1 row-start-2 max-w-[15ch] px-5 font-heading text-[2.125rem] font-semibold leading-[1.08] tracking-[0.06em] text-balance md:px-8 md:text-5xl lg:row-start-2 lg:px-0 lg:text-[3.75rem]"
@@ -37,8 +37,9 @@ export function Hero({ t }: { t: Dictionary }) {
         </div>
 
         {/* The page and the video's edges are both pure black, so the video is fitted (never cropped):
-            full width on phones, limited by the screen height on tablets. */}
-        <div className="col-start-1 row-span-3 row-start-1 max-lg:landscape:row-span-1 mx-auto aspect-[9/16] w-[min(100%,calc(100svh*0.5625))] lg:col-start-2 lg:row-span-5 lg:mx-0 lg:h-[min(640px,calc(100svh-10rem))] lg:w-auto lg:self-center lg:justify-self-end">
+            full width on phones, limited by the screen height on tablets. self-start: it keeps its own
+            9:16 height instead of stretching over the text rows (which would enlarge it and move the logo down). */}
+        <div className="col-start-1 row-span-3 row-start-1 max-lg:landscape:row-span-1 mx-auto aspect-[9/16] w-[min(100%,calc(100svh*0.5625))] lg:col-start-2 lg:row-span-5 lg:mx-0 lg:h-[min(640px,calc(100svh-10rem))] lg:w-auto self-start lg:self-center lg:justify-self-end">
           <HeroVideo label={t.hero.videoLabel} />
         </div>
       </div>

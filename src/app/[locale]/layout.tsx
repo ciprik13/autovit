@@ -1,17 +1,36 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import "@fontsource-variable/montserrat";
 import "@fontsource-variable/inter";
 import { getDictionary } from "@/lib/i18n";
 import { isLocale, locales, type Locale } from "@/lib/locale";
+import { alternates, jsonLdScript, localBusinessJsonLd, SITE_URL } from "@/lib/seo";
 
 export const dynamicParams = false;
 
-// Title and description per language (Task 19 adds hreflang, Open Graph and JSON-LD).
+export const viewport: Viewport = { themeColor: "#000000" };
+
+// Per language: title, description, canonical + hreflang (ro, ru, x-default) and the share preview.
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
   const { locale } = await params;
   const t = getDictionary(locale);
-  return { title: t.meta.title, description: t.meta.description };
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: t.meta.title,
+    description: t.meta.description,
+    alternates: alternates(locale),
+    openGraph: {
+      type: "website",
+      siteName: "Auto VIT",
+      locale: locale === "ro" ? "ro_MD" : "ru_MD",
+      alternateLocale: locale === "ro" ? ["ru_MD"] : ["ro_MD"],
+      url: `${SITE_URL}/${locale}/`,
+      title: t.meta.title,
+      description: t.meta.description,
+      images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Auto VIT — Import Auto" }],
+    },
+    twitter: { card: "summary_large_image", title: t.meta.title, description: t.meta.description, images: ["/brand/og.png"] },
+  };
 }
 
 export function generateStaticParams() {
@@ -29,7 +48,11 @@ export default async function LocaleLayout({
   if (!isLocale(locale)) notFound();
   return (
     <html lang={locale}>
-      <body className="bg-black font-body text-white antialiased">{children}</body>
+      <body className="bg-black font-body text-white antialiased">
+        {/* Business details for search engines: name, phone, address, hours (schema.org AutoDealer). */}
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(localBusinessJsonLd()) }} />
+        {children}
+      </body>
     </html>
   );
 }

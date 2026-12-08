@@ -3,12 +3,17 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { SkipLink } from "@/components/SkipLink";
 import { getDictionary } from "@/lib/i18n";
+import { alternates } from "@/lib/seo";
 import type { Locale } from "@/lib/locale";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
   const { locale } = await params;
   const t = getDictionary(locale);
-  return { title: `${t.privacy.title} — Auto VIT`, robots: { index: false } };
+  return {
+    title: `${t.privacy.title} — Auto VIT`,
+    alternates: alternates(locale, "confidentialitate/"),
+    robots: { index: false }, // the policy text is still a placeholder; index it once it is real
+  };
 }
 
 export default async function Privacy({ params }: { params: Promise<{ locale: Locale }> }) {

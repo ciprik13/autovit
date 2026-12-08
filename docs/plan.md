@@ -1514,7 +1514,7 @@ export function Hero({ t }: { t: Dictionary }) {
   const links = contactLinks();
   return (
     <section aria-labelledby="hero-title" className="relative overflow-clip">
-      <div className="mx-auto grid max-w-[1200px] grid-rows-[1fr_auto_auto_auto] lg:min-h-svh lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto_auto_auto_1fr] lg:gap-x-6 lg:px-10 lg:pt-20">
+      <div className="hero-grid mx-auto grid max-w-[1200px] grid-rows-[1fr_auto_auto_auto] lg:min-h-svh lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto_auto_auto_1fr] lg:gap-x-6 lg:px-10 lg:pt-20">
         <h1
           id="hero-title"
           className="text-metal relative z-10 col-start-1 row-start-2 max-w-[15ch] px-5 font-heading text-[2.125rem] font-semibold leading-[1.08] tracking-[0.06em] text-balance md:px-8 md:text-5xl lg:row-start-2 lg:px-0 lg:text-[3.75rem]"
@@ -1536,8 +1536,9 @@ export function Hero({ t }: { t: Dictionary }) {
         </div>
 
         {/* The page and the video's edges are both pure black, so the video is fitted (never cropped):
-            full width on phones, limited by the screen height on tablets. */}
-        <div className="col-start-1 row-span-3 row-start-1 max-lg:landscape:row-span-1 mx-auto aspect-[9/16] w-[min(100%,calc(100svh*0.5625))] lg:col-start-2 lg:row-span-5 lg:mx-0 lg:h-[min(640px,calc(100svh-10rem))] lg:w-auto lg:self-center lg:justify-self-end">
+            full width on phones, limited by the screen height on tablets. self-start: it keeps its own
+            9:16 height instead of stretching over the text rows (which would enlarge it and move the logo down). */}
+        <div className="col-start-1 row-span-3 row-start-1 max-lg:landscape:row-span-1 mx-auto aspect-[9/16] w-[min(100%,calc(100svh*0.5625))] lg:col-start-2 lg:row-span-5 lg:mx-0 lg:h-[min(640px,calc(100svh-10rem))] lg:w-auto self-start lg:self-center lg:justify-self-end">
           <HeroVideo label={t.hero.videoLabel} />
         </div>
       </div>
@@ -3632,6 +3633,7 @@ test("errors are in Russian on /ru/", async ({ page }) => {
 });
 ```
 Run `npm run build && npm run test:e2e` — Expected: PASS. Note: the hero heading's wide letter-spacing must not break Cyrillic words at 360 px — check `docs/screenshots/ru-360.png`.
+- [ ] **Step 3b: Russian layout check (found during execution).** The Russian headline needs 4 lines at 360 px and covered the logo in the video. Fix in `globals.css` (`.hero-grid` reserves 63% of the video's height in portrait) and `self-start` on the video box (otherwise it stretches over the text rows and the logo moves down). Test: "the headline never covers the logo in the video" in `tests/e2e/hero.spec.ts` (ro + ru at 360, 390, 768). In the Russian title use a non-breaking hyphen in "из‑за" (U+2011, in Montserrat).
 - [ ] **Step 4:** `git add -A && git commit -m "feat: add Russian translation"`
 
 ### Task 19: SEO — metadata, hreflang, JSON-LD, favicon, OG image, sitemap
@@ -3643,7 +3645,7 @@ Run `npm run build && npm run test:e2e` — Expected: PASS. Note: the hero headi
 - [ ] **Step 1: Failing test** `tests/unit/seo.test.ts`
 ```ts
 import { describe, expect, it } from "vitest";
-import { alternates, localBusinessJsonLd, SITE_URL } from "@/lib/seo";
+import { alternates, jsonLdScript, localBusinessJsonLd, SITE_URL } from "@/lib/seo";
 
 describe("alternates", () => {
   it("points canonical at the current language and lists both + x-default", () => {
@@ -3674,6 +3676,14 @@ describe("localBusinessJsonLd", () => {
   });
   it("links TikTok", () => {
     expect(ld.sameAs).toEqual(["https://www.tiktok.com/@autovit5"]);
+  });
+});
+
+describe("jsonLdScript", () => {
+  it("never lets data close the <script> tag", () => {
+    const out = jsonLdScript({ name: "</script><script>alert(1)</script>" });
+    expect(out).not.toContain("</script>");
+    expect(JSON.parse(out).name).toBe("</script><script>alert(1)</script>");
   });
 });
 ```
@@ -3717,6 +3727,11 @@ export function localBusinessJsonLd(): Record<string, unknown> {
     areaServed: { "@type": "Country", name: "Moldova" },
     sameAs: [CONTACT.tiktok],
   };
+}
+
+/** JSON for a <script type="application/ld+json">, with "<" escaped so no value can end the script tag. */
+export function jsonLdScript(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 ```
 - [ ] **Step 4:** `npm test` — Expected: PASS.
@@ -3784,43 +3799,190 @@ export default function robots(): MetadataRoute.Robots {
 ```
 - [ ] **Step 7: Raster brand assets.** `npm i -D sharp`. `scripts/render-brand.mjs`:
 ```js
-// Renders favicon, apple icon and the Open Graph image from the extracted SVGs.
-// Usage: node scripts/render-brand.mjs
+// Renders the favicon, Apple touch icon and Open Graph share image from the extracted logo SVGs.
+// Usage: node scripts/render-brand.mjs   (uses Playwright's Chromium, or CHROME_PATH=/path/to/chrome)
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage();
+const tmp = await mkdtemp(path.join(tmpdir(), "autovit-brand-"));
 
 async function shot(html, width, height, out) {
   await page.setViewportSize({ width, height });
   await page.setContent(html, { waitUntil: "load" });
   await page.screenshot({ path: out });
 }
+const svg = (file, style) => readFile(file, "utf8").then((s) => s.replace("<svg ", `<svg style="${style}" `));
 
-const profile = await readFile("public/brand/profile-headlights.svg", "utf8");
-const logo = await readFile("public/brand/logo-headlights.svg", "utf8");
-const square = `<body style="margin:0;background:#000">${profile.replace("<svg ", '<svg width="1080" height="1080" ')}</body>`;
-const og = `<body style="margin:0;width:1200px;height:630px;background:#000;display:grid;place-items:center">
-  ${logo.replace("<svg ", '<svg style="width:900px;height:auto" ')}</body>`;
+// Square icon: the headlights logo, cropped tight, on black.
+const logo = await svg("public/brand/logo-headlights.svg", "width:88%;height:auto");
+await shot(`<body style="margin:0;width:1024px;height:1024px;background:#000;display:grid;place-items:center">${logo}</body>`, 1024, 1024, `${tmp}/square.png`);
 
-await shot(square, 1080, 1080, "/tmp/autovit-square.png");
-await shot(og, 1200, 630, "public/brand/og.png");
+// Share image 1200x630: logo centred with a soft headlight glow behind it.
+const ogLogo = await svg("public/brand/logo-headlights.svg", "width:760px;height:auto;position:relative");
+await shot(
+  `<body style="margin:0;width:1200px;height:630px;background:#000;display:grid;place-items:center;overflow:hidden">
+     <div style="position:absolute;inset:0;background:radial-gradient(50% 45% at 50% 50%,rgba(169,212,255,.16),transparent 70%)"></div>
+     ${ogLogo}
+   </body>`,
+  1200, 630, "public/brand/og.png",
+);
 await browser.close();
 
-await sharp("/tmp/autovit-square.png").resize(512).png().toFile("src/app/icon.png");
-await sharp("/tmp/autovit-square.png").resize(180).png().toFile("src/app/apple-icon.png");
-const ico32 = await sharp("/tmp/autovit-square.png").resize(32).png().toBuffer();
-// A PNG-in-ICO container: 6-byte header + 16-byte entry + PNG data
+// Small icons show only the car front with its lit headlights: the full logo's text is unreadable at 32-180 px.
+// Find the car: bright pixels in the upper half, down to the first empty band above the wordmark.
+const { data, info } = await sharp(`${tmp}/square.png`).raw().toBuffer({ resolveWithObject: true });
+const bright = (x, y) => {
+  const i = (y * info.width + x) * info.channels;
+  return data[i] + data[i + 1] + data[i + 2] > 150;
+};
+const rowLit = (y) => { for (let x = 0; x < info.width; x += 2) if (bright(x, y)) return true; return false; };
+let top = 0;
+while (!rowLit(top)) top++;
+let bottom = top;
+while (bottom < info.height && [0, 1, 2, 3, 4, 5].some((d) => rowLit(bottom + d))) bottom++;
+let left = info.width, right = 0;
+for (let y = top; y < bottom; y++) for (let x = 0; x < info.width; x++) if (bright(x, y)) { left = Math.min(left, x); right = Math.max(right, x); }
+const pad = Math.round((right - left) * 0.07);
+const car = await sharp(`${tmp}/square.png`)
+  .extract({ left: left - pad, top: top - pad, width: right - left + 2 * pad, height: bottom - top + Math.round(pad * 1.5) })
+  .toBuffer();
+const side = right - left + 2 * pad;
+const carSquare = await sharp({ create: { width: side, height: side, channels: 3, background: "#000" } })
+  .composite([{ input: car, gravity: "center" }])
+  .png()
+  .toBuffer();
+
+await sharp(`${tmp}/square.png`).resize(512).png().toFile("src/app/icon.png");
+await sharp(carSquare).resize(180).png().toFile("src/app/apple-icon.png");
+// favicon.ico holding one 32x32 PNG (ICO header + one directory entry + the PNG)
+const png32 = await sharp(carSquare).resize(32).png().toBuffer();
 const header = Buffer.from([0, 0, 1, 0, 1, 0]);
 const entry = Buffer.alloc(16);
-entry.writeUInt8(32, 0); entry.writeUInt8(32, 1); entry.writeUInt16LE(1, 4); entry.writeUInt16LE(32, 6);
-entry.writeUInt32LE(ico32.length, 8); entry.writeUInt32LE(22, 12);
-await writeFile("src/app/favicon.ico", Buffer.concat([header, entry, ico32]));
-console.log("brand assets written");
+entry.writeUInt8(32, 0);
+entry.writeUInt8(32, 1);
+entry.writeUInt16LE(1, 4);
+entry.writeUInt16LE(32, 6);
+entry.writeUInt32LE(png32.length, 8);
+entry.writeUInt32LE(22, 12);
+await writeFile("src/app/favicon.ico", Buffer.concat([header, entry, png32]));
+console.log("written: public/brand/og.png, src/app/icon.png, src/app/apple-icon.png, src/app/favicon.ico");
 ```
 Run: `rm -f src/app/favicon.ico && node scripts/render-brand.mjs` (removes the default Next favicon first). Expected: `public/brand/og.png` (1200×630), `src/app/icon.png`, `src/app/apple-icon.png`, `src/app/favicon.ico`. Open `og.png` and check the logo is centred and the glow is not cut.
+- [ ] **Step 7b: Layout as built** (changed during execution: `viewport.themeColor`, Twitter card, `jsonLdScript()` escapes `<`; small icons use only the car front because the full logo is unreadable at 32–180 px). `src/app/[locale]/layout.tsx`:
+```tsx
+import type { Metadata, Viewport } from "next";
+import { notFound } from "next/navigation";
+import "@fontsource-variable/montserrat";
+import "@fontsource-variable/inter";
+import { getDictionary } from "@/lib/i18n";
+import { isLocale, locales, type Locale } from "@/lib/locale";
+import { alternates, jsonLdScript, localBusinessJsonLd, SITE_URL } from "@/lib/seo";
+
+export const dynamicParams = false;
+
+export const viewport: Viewport = { themeColor: "#000000" };
+
+// Per language: title, description, canonical + hreflang (ro, ru, x-default) and the share preview.
+export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
+  const { locale } = await params;
+  const t = getDictionary(locale);
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: t.meta.title,
+    description: t.meta.description,
+    alternates: alternates(locale),
+    openGraph: {
+      type: "website",
+      siteName: "Auto VIT",
+      locale: locale === "ro" ? "ro_MD" : "ru_MD",
+      alternateLocale: locale === "ro" ? ["ru_MD"] : ["ro_MD"],
+      url: `${SITE_URL}/${locale}/`,
+      title: t.meta.title,
+      description: t.meta.description,
+      images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Auto VIT — Import Auto" }],
+    },
+    twitter: { card: "summary_large_image", title: t.meta.title, description: t.meta.description, images: ["/brand/og.png"] },
+  };
+}
+
+export function generateStaticParams() {
+  return locales.map((locale) => ({ locale }));
+}
+
+export default async function LocaleLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+  return (
+    <html lang={locale}>
+      <body className="bg-black font-body text-white antialiased">
+        {/* Business details for search engines: name, phone, address, hours (schema.org AutoDealer). */}
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(localBusinessJsonLd()) }} />
+        {children}
+      </body>
+    </html>
+  );
+}
+```
+Browser test `tests/e2e/seo.spec.ts`:
+```ts
+import { expect, test } from "@playwright/test";
+
+const titles = {
+  ro: "Auto VIT — import auto la comandă din SUA, Europa, Coreea de Sud și China",
+  ru: "Auto VIT — пригон авто на заказ из США, Европы, Южной Кореи и Китая",
+};
+
+for (const locale of ["ro", "ru"] as const) {
+  test(`/${locale}/ has title, description, canonical, hreflang and a share image`, async ({ page }) => {
+    await page.goto(`/${locale}/`);
+    await expect(page).toHaveTitle(titles[locale]);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /.{80,}/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/${locale}/$`));
+    for (const [lang, path] of [["ro", "/ro/"], ["ru", "/ru/"], ["x-default", "/ro/"]]) {
+      await expect(page.locator(`link[rel="alternate"][hreflang="${lang}"]`)).toHaveAttribute("href", new RegExp(`${path}$`));
+    }
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/brand\/og\.png$/);
+    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute("content", locale === "ro" ? "ro_MD" : "ru_MD");
+  });
+}
+
+test("business details for search engines are valid JSON-LD", async ({ page }) => {
+  await page.goto("/ro/");
+  const raw = await page.locator('script[type="application/ld+json"]').textContent();
+  const data = JSON.parse(raw!);
+  expect(data).toMatchObject({
+    "@type": "AutoDealer",
+    name: "Auto VIT",
+    telephone: "+37368519822",
+    address: { streetAddress: "str. Cucorilor 16/1", addressLocality: "Chișinău", addressCountry: "MD" },
+  });
+});
+
+test("icons, share image, sitemap and robots are served", async ({ request }) => {
+  for (const path of ["/favicon.ico", "/icon.png", "/apple-icon.png", "/brand/og.png", "/sitemap.xml", "/robots.txt"]) {
+    expect((await request.get(path)).status(), path).toBe(200);
+  }
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/ro/");
+  expect(sitemap).toContain("/ru/");
+});
+
+test("the privacy page is not indexed while its text is a placeholder", async ({ page }) => {
+  await page.goto("/ro/confidentialitate/");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+});
+```
 - [ ] **Step 8: Verify** —
 ```bash
 npm run build
