@@ -1095,6 +1095,50 @@ export function contactLinks(): ContactLinks {
 
 **Interfaces:** `Header({ locale: Locale; t: Dictionary })` (client component). `LanguageSwitch({ locale: Locale; label: string })`. `Logo({ className?: string; label?: string })` renders `/brand/logo-dark.svg`.
 
+- [ ] **Step 0: Button and glow styles** (design.md §2). Append to `src/app/globals.css`:
+```css
+/* Buttons and the "light up" interaction (docs/design.md §2). */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3rem;
+    padding: 0 1.5rem;
+    border-radius: 6px;
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    white-space: nowrap;
+    transition: box-shadow 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+  }
+  .btn-sm {
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    font-size: 0.875rem;
+  }
+  .btn-primary {
+    background: var(--color-signal-red);
+    color: var(--color-white);
+  }
+  .btn-secondary {
+    border: 1px solid var(--color-headlight);
+    color: var(--color-headlight);
+  }
+
+  /* Light, not fill: an ice-blue ring and soft glow on hover and keyboard focus.
+     The transparent outline keeps focus visible in Windows high-contrast mode, where box-shadow is removed. */
+  .glow:hover,
+  .glow:focus-visible {
+    box-shadow:
+      0 0 0 1px var(--color-headlight),
+      0 0 24px rgb(169 212 255 / 0.35);
+    outline: 2px solid transparent;
+  }
+}
+```
+Changed during execution (design.md): the header is `fixed` (the mobile video sits behind it), gets a steel hairline when solid, and on < 1024 px the logo is invisible until the header is solid.
 - [ ] **Step 1: `src/components/SkipLink.tsx`**
 ```tsx
 export function SkipLink({ label }: { label: string }) {
@@ -1110,12 +1154,13 @@ export function SkipLink({ label }: { label: string }) {
 ```
 - [ ] **Step 2: `src/components/Logo.tsx`**
 ```tsx
+/** The flat logo for dark backgrounds. 1032×588 is the SVG's own viewBox, so the browser reserves the right space (no layout shift). */
 export function Logo({ className = "", label = "Auto VIT" }: { className?: string; label?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/brand/logo-dark.svg" alt={label} width={220} height={96} className={className} />;
+  return <img src="/brand/logo-dark.svg" alt={label} width={1032} height={588} className={className} />;
 }
 ```
-(Check the real aspect ratio from the `viewBox` in `public/brand/logo-dark.svg` and set `width`/`height` to match, to avoid layout shift.)
+(1032×588 is the `viewBox` of `public/brand/logo-dark.svg`.)
 - [ ] **Step 3: `src/components/LanguageSwitch.tsx`**
 ```tsx
 "use client";
@@ -1125,14 +1170,25 @@ import { locales, switchLocaleHref, type Locale } from "@/lib/locale";
 export function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
   const pathname = usePathname() ?? `/${locale}/`;
   return (
-    <nav aria-label={label} className="flex items-center gap-1 text-sm font-semibold">
+    <nav aria-label={label} className="flex items-center font-heading text-sm font-semibold">
       {locales.map((l, i) => (
-        <span key={l} className="flex items-center gap-1">
-          {i > 0 && <span aria-hidden="true" className="text-steel">|</span>}
+        <span key={l} className="flex items-center">
+          {i > 0 && (
+            <span aria-hidden="true" className="px-0.5 text-steel">
+              |
+            </span>
+          )}
           {l === locale ? (
-            <span aria-current="true" className="px-1 text-white">{l.toUpperCase()}</span>
+            <span aria-current="true" className="px-2 py-2 text-white">
+              {l.toUpperCase()}
+            </span>
           ) : (
-            <a href={switchLocaleHref(pathname, l)} hrefLang={l} lang={l} className="px-1 text-silver hover:text-headlight">
+            <a
+              href={switchLocaleHref(pathname, l)}
+              hrefLang={l}
+              lang={l}
+              className="glow rounded px-2 py-2 text-silver transition-colors hover:text-white"
+            >
               {l.toUpperCase()}
             </a>
           )}
@@ -1155,13 +1211,14 @@ import { Logo } from "./Logo";
 const SECTIONS = ["import", "how", "cars", "faq", "contact"] as const;
 
 export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
-  const [solid, setSolid] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const links = contactLinks();
+  const solid = scrolled || open;
 
   useEffect(() => {
-    const onScroll = () => setSolid(window.scrollY > 8);
+    const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -1179,54 +1236,62 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const nav = SECTIONS.map((id) => (
-    <li key={id}>
-      <a href={`#${id}`} onClick={() => setOpen(false)} className="block py-2 text-silver hover:text-headlight">
-        {t.nav[id]}
-      </a>
-    </li>
-  ));
+  const navItems = (className: string) =>
+    SECTIONS.map((id) => (
+      <li key={id}>
+        <a href={`/${locale}/#${id}`} onClick={() => setOpen(false)} className={className}>
+          {t.nav[id]}
+        </a>
+      </li>
+    ));
 
   return (
     <header
-      className={`sticky top-0 z-40 transition-colors ${solid || open ? "bg-black" : "bg-transparent"}`}
+      className={`fixed inset-x-0 top-0 z-40 border-b transition-colors duration-200 ${
+        solid ? "border-steel bg-black" : "border-transparent bg-transparent"
+      }`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 lg:h-20">
-        <a href={`/${locale}/`} className="shrink-0">
-          <Logo className="h-10 w-auto lg:h-12" />
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-5 md:px-8 lg:h-20 xl:px-10">
+        {/* On mobile the hero video already shows the logo, so the header logo waits until the header turns solid. */}
+        <a
+          href={`/${locale}/`}
+          className={`glow shrink-0 rounded ${solid ? "visible" : "invisible lg:visible"}`}
+        >
+          <Logo className="h-10 w-auto lg:h-[52px]" />
         </a>
 
         <nav aria-label={t.nav.label} className="hidden lg:block">
-          <ul className="flex gap-6 text-sm font-medium">{nav}</ul>
+          <ul className="flex gap-1 text-[0.9375rem]">
+            {navItems("glow block rounded px-3 py-2 text-silver transition-colors hover:text-white")}
+          </ul>
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 lg:gap-4">
           <LanguageSwitch locale={locale} label={t.nav.language} />
-          <a
-            href={links.tel}
-            className="hidden rounded bg-signal-red px-4 py-2 text-sm font-semibold text-white sm:inline-block"
-          >
+          <a href={links.tel} className="btn btn-sm btn-primary glow hidden lg:inline-flex">
             {t.actions.call}
           </a>
           <button
             ref={toggleRef}
             type="button"
-            className="rounded p-2 lg:hidden"
+            className="glow -mr-2 grid h-12 w-12 place-items-center rounded lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
             onClick={() => setOpen((v) => !v)}
           >
             <span className="sr-only">{open ? t.nav.closeMenu : t.nav.openMenu}</span>
-            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
             </svg>
           </button>
         </div>
       </div>
 
-      <nav id="mobile-menu" aria-label={t.nav.label} hidden={!open} className="border-t border-steel bg-black px-4 pb-6 lg:hidden">
-        <ul className="text-lg">{nav}</ul>
-        <a href={links.tel} className="mt-4 block rounded bg-signal-red px-4 py-3 text-center font-semibold text-white">
+      <nav id="mobile-menu" aria-label={t.nav.label} hidden={!open} className="bg-black px-5 pb-6 md:px-8 lg:hidden">
+        <ul className="font-heading text-xl font-semibold">
+          {navItems("glow flex min-h-12 items-center rounded text-silver-light")}
+        </ul>
+        <a href={links.tel} className="btn btn-primary glow mt-4 w-full">
           {t.actions.call}
         </a>
       </nav>
@@ -1237,6 +1302,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
 - [ ] **Step 5: Use it** in `src/app/[locale]/page.tsx`:
 ```tsx
 import { Header } from "@/components/Header";
+import { Hero } from "@/components/Hero";
 import { SkipLink } from "@/components/SkipLink";
 import { getDictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/locale";
@@ -1248,8 +1314,9 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
     <>
       <SkipLink label={t.skipLink} />
       <Header locale={locale} t={t} />
-      <main id="main" tabIndex={-1}>
-        {/* sections added in Tasks 10, 12, 14–16 */}
+      <main id="main" tabIndex={-1} className="outline-none">
+        <Hero t={t} />
+        {/* sections added in Tasks 13, 16, 17 */}
       </main>
     </>
   );
@@ -1264,49 +1331,127 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
 
 **Interfaces:** `Hero({ t: Dictionary })` (server). `HeroVideo({ label: string })` (client). Behaviour: poster `<img>` renders immediately (LCP element); after `load`, if the user does NOT prefer reduced motion, a muted `<video>` is mounted over it, plays once, and stays on the last frame (same image as the poster).
 
+- [ ] **Step 0: Glow styles.** Append to `src/app/globals.css` (headlight positions measured from the poster: 29.9% / 69.9% across, 46.3% down; flicker keyed to the measured brightness of the video):
+```css
+/* Hero headlight glow (docs/design.md §5).
+   Two soft ellipses centred on the headlights (30% / 70% across, 46% down in the video frame),
+   larger than the video so the light spills onto the page. Default = lit (poster, no JS, reduced motion). */
+.hero-glow {
+  position: absolute;
+  inset: -40% -60%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(closest-side, rgb(169 212 255 / 0.3), rgb(169 212 255 / 0.12) 40%, rgb(169 212 255 / 0.03) 75%, transparent),
+    radial-gradient(closest-side, rgb(169 212 255 / 0.3), rgb(169 212 255 / 0.12) 40%, rgb(169 212 255 / 0.03) 75%, transparent),
+    /* the spill: one wide, faint wash between the headlights that reaches the page around the video */
+    radial-gradient(closest-side, rgb(169 212 255 / 0.1), rgb(169 212 255 / 0.04) 50%, transparent);
+  /* Hot spots: 34% x 20% of the layer (about 3/4 of the video's width), centred on the headlights.
+     Video (29.9%, 46.3%) and (69.9%, 46.3%) → layer (40.9%, 47.9%) and (59.0%, 47.9%).
+     background-position p% puts the image's p% point on the layer's p% point, so p = (centre − size/2) / (1 − size).
+     Wash: 100% x 55% of the layer, centred between the headlights. */
+  background-size: 34% 20%, 34% 20%, 100% 55%;
+  background-position: 36.2% 47.4%, 63.6% 47.4%, 50% 45.3%;
+  background-repeat: no-repeat;
+}
+.hero-glow[data-state="waiting"] {
+  opacity: 0;
+}
+.hero-glow[data-state="playing"] {
+  /* keyed to the measured video: flashes at 1.0 s and 1.6 s, on for good from 2.4 s */
+  animation: headlights 2.6s linear forwards;
+}
+@keyframes headlights {
+  0%, 36.5% { opacity: 0; }
+  38.5% { opacity: 1; }
+  46% { opacity: 0.6; }
+  54%, 59.6% { opacity: 0; }
+  61.5% { opacity: 1; }
+  69% { opacity: 0.6; }
+  77%, 88.5% { opacity: 0; }
+  92% { opacity: 0.85; }
+  100% { opacity: 1; }
+}
+```
+Changed during execution: on mobile the video is fitted to the width (never cropped; the page and video edges are both pure black), not `object-cover` full screen, because cover cut off "AUTO VIT" on tall phones. Autoplay blocked → back to the lit poster.
 - [ ] **Step 1: `src/components/HeroVideo.tsx`**
 ```tsx
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+/**
+ * static  = poster + glow fully on (first paint, no JS, reduced motion, autoplay blocked)
+ * waiting = video mounted, glow off until the video really plays
+ * playing = glow flickers in sync with the headlights (CSS keyframes in globals.css)
+ */
+type State = "static" | "waiting" | "playing";
 
 export function HeroVideo({ label }: { label: string }) {
-  const [play, setPlay] = useState(false);
+  const [state, setState] = useState<State>("static");
+  const videoRef = useRef<HTMLVideoElement>(null);
 
+  // Start only after the page has loaded, so the poster (the LCP image) is never delayed by the video.
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const start = () => setPlay(true);
+    const start = () => setState("waiting");
     if (document.readyState === "complete") start();
     else window.addEventListener("load", start, { once: true });
     return () => window.removeEventListener("load", start);
   }, []);
 
+  useEffect(() => {
+    if (state !== "waiting") return;
+    const video = videoRef.current;
+    if (!video) return;
+    // If the video never starts (battery saver, blocked autoplay), fall back to the lit poster.
+    const giveUp = window.setTimeout(() => setState("static"), 3000);
+    const onPlaying = () => {
+      window.clearTimeout(giveUp);
+      setState("playing");
+    };
+    video.addEventListener("playing", onPlaying, { once: true });
+    video.play().catch(() => {
+      window.clearTimeout(giveUp);
+      setState("static");
+    });
+    return () => {
+      window.clearTimeout(giveUp);
+      video.removeEventListener("playing", onPlaying);
+    };
+  }, [state]);
+
   return (
-    <div className="relative aspect-[9/16] w-full overflow-hidden">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/video/headlights-poster.webp"
-        alt={label}
-        width={720}
-        height={1280}
-        fetchPriority="high"
-        className="absolute inset-0 h-full w-full object-cover"
-      />
-      {play && (
-        <video
-          data-testid="hero-video"
-          className="absolute inset-0 h-full w-full object-cover"
-          autoPlay
-          muted
-          playsInline
-          preload="auto"
-          poster="/video/headlights-poster.webp"
-          aria-hidden="true"
-        >
-          {/* MP4 first: at the same quality (SSIM 0.998) it is half the size of the WebM for this clip */}
-          <source src="/video/headlights.mp4" type="video/mp4" />
-          <source src="/video/headlights.webm" type="video/webm" />
-        </video>
-      )}
+    // The inner box keeps the video's exact 9:16 frame while covering the outer box (like object-fit: cover),
+    // so the glow stays aligned with the headlights at every screen size.
+    <div className="relative h-full w-full [container-type:size]">
+      <div className="absolute left-1/2 top-1/2 aspect-[9/16] w-[max(100cqw,calc(100cqh*0.5625))] -translate-x-1/2 -translate-y-1/2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/video/headlights-poster.webp"
+          alt={label}
+          width={720}
+          height={1280}
+          fetchPriority="high"
+          className="absolute inset-0 h-full w-full"
+        />
+        {state !== "static" && (
+          <video
+            ref={videoRef}
+            data-testid="hero-video"
+            className="absolute inset-0 h-full w-full"
+            muted
+            playsInline
+            preload="auto"
+            poster="/video/headlights-poster.webp"
+            aria-hidden="true"
+          >
+            {/* MP4 first: at the same quality (SSIM 0.998) it is half the size of the WebM for this clip */}
+            <source src="/video/headlights.mp4" type="video/mp4" />
+            <source src="/video/headlights.webm" type="video/webm" />
+          </video>
+        )}
+        <div aria-hidden="true" data-testid="hero-glow" data-state={state} className="hero-glow" />
+      </div>
     </div>
   );
 }
@@ -1317,30 +1462,39 @@ import type { Dictionary } from "@/lib/i18n";
 import { contactLinks } from "@/lib/contact";
 import { HeroVideo } from "./HeroVideo";
 
+/*
+ Mobile (< 1024): the video fills the screen width (rows 1–3); the headline and buttons sit on its black
+ lower third (rows 2–3); the lead paragraph follows below (row 4).
+ Desktop: text in the left 7/12, the video panel in the right 5/12, vertically centred.
+*/
 export function Hero({ t }: { t: Dictionary }) {
   const links = contactLinks();
   return (
-    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_40%_at_70%_55%,rgba(169,212,255,0.18),transparent_70%)]"
-      />
-      <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-6 lg:grid-cols-[1fr_minmax(280px,380px)] lg:pt-12">
-        <div className="order-2 lg:order-1">
-          <h1 id="hero-title" className="font-heading text-metal text-4xl font-bold leading-tight tracking-[0.06em] md:text-6xl">
-            {t.hero.title}
-          </h1>
-          <p className="mt-6 max-w-[60ch] text-lg text-silver">{t.hero.lead}</p>
-          <div className="mt-8 flex flex-wrap gap-4">
-            <a href={links.tel} className="rounded bg-signal-red px-6 py-3 font-semibold text-white">
-              {t.actions.call}
-            </a>
-            <a href="#cerere" className="rounded border border-headlight px-6 py-3 font-semibold text-headlight">
-              {t.actions.quote}
-            </a>
-          </div>
+    <section aria-labelledby="hero-title" className="relative overflow-x-clip">
+      <div className="mx-auto grid max-w-[1200px] grid-rows-[1fr_auto_auto_auto] lg:min-h-svh lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto_auto_auto_1fr] lg:gap-x-6 lg:px-10 lg:pt-20">
+        <h1
+          id="hero-title"
+          className="text-metal relative z-10 col-start-1 row-start-2 max-w-[15ch] px-5 font-heading text-[2.125rem] font-semibold leading-[1.08] tracking-[0.06em] text-balance md:px-8 md:text-5xl lg:row-start-2 lg:px-0 lg:text-[3.75rem]"
+        >
+          {t.hero.title}
+        </h1>
+
+        <p className="col-start-1 row-start-4 max-w-[58ch] px-5 pb-4 pt-8 text-lg leading-[1.55] text-silver md:px-8 lg:row-start-3 lg:px-0 lg:pb-0 lg:pt-6 lg:text-[1.3125rem]">
+          {t.hero.lead}
+        </p>
+
+        <div className="relative z-10 col-start-1 row-start-3 flex flex-wrap gap-3 px-5 pb-10 pt-6 md:px-8 lg:row-start-4 lg:px-0 lg:pb-0 lg:pt-10">
+          <a href={links.tel} className="btn btn-primary glow">
+            {t.actions.call}
+          </a>
+          <a href="#cerere" className="btn btn-secondary glow">
+            {t.actions.quote}
+          </a>
         </div>
-        <div className="order-1 -mx-4 lg:order-2 lg:mx-0">
+
+        {/* The page and the video's edges are both pure black, so the video is fitted (never cropped):
+            full width on phones, limited by the screen height on tablets. */}
+        <div className="col-start-1 row-span-3 row-start-1 mx-auto aspect-[9/16] w-[min(100%,calc(100svh*0.5625))] lg:col-start-2 lg:row-span-5 lg:mx-0 lg:h-[min(640px,calc(100svh-10rem))] lg:w-auto lg:self-center lg:justify-self-end">
           <HeroVideo label={t.hero.videoLabel} />
         </div>
       </div>
@@ -1361,6 +1515,7 @@ export function Hero({ t }: { t: Dictionary }) {
 npm i -D @playwright/test @axe-core/playwright serve
 npx playwright install chromium
 ```
+(If the browser download is blocked on your network, use an installed Chrome: `CHROME_PATH=/usr/bin/google-chrome npm run test:e2e`.)
 `package.json` scripts: `"test:e2e": "playwright test"`, `"serve:out": "serve out -l 4173"`.
 `playwright.config.ts`:
 ```ts
@@ -1368,7 +1523,11 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "tests/e2e",
-  use: { baseURL: "http://localhost:4173" },
+  use: {
+    baseURL: "http://localhost:4173",
+    // Optional: use an installed Chrome instead of Playwright's own browser (e.g. CHROME_PATH=/usr/bin/google-chrome).
+    launchOptions: process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
+  },
   webServer: { command: "npm run serve:out", url: "http://localhost:4173/ro/", reuseExistingServer: true },
 });
 ```
@@ -1388,12 +1547,22 @@ test("skip link is the first Tab stop and jumps to main", async ({ page }) => {
 test("mobile menu opens, closes with Escape and returns focus", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/ro/");
-  const toggle = page.getByRole("button", { name: "Deschide meniul" });
-  await toggle.click();
-  await expect(page.locator("#mobile-menu")).toBeVisible();
+  await page.getByRole("button", { name: "Deschide meniul" }).click();
+  const menu = page.locator("#mobile-menu");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Sună acum" })).toHaveAttribute("href", "tel:+37368519822");
   await page.keyboard.press("Escape");
-  await expect(page.locator("#mobile-menu")).toBeHidden();
+  await expect(menu).toBeHidden();
   await expect(page.getByRole("button", { name: "Deschide meniul" })).toBeFocused();
+});
+
+test("a menu link closes the menu", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/ro/");
+  await page.getByRole("button", { name: "Deschide meniul" }).click();
+  await page.locator("#mobile-menu").getByRole("link", { name: "Întrebări" }).click();
+  await expect(page.locator("#mobile-menu")).toBeHidden();
+  await expect(page).toHaveURL(/\/ro\/#faq$/);
 });
 
 test("language switch goes to /ru/", async ({ page }) => {
@@ -1404,7 +1573,7 @@ test("language switch goes to /ru/", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
 });
 
-test("call button uses the tel: link", async ({ page }) => {
+test("call button in the header uses the tel: link", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/ro/");
   await expect(page.getByRole("banner").getByRole("link", { name: "Sună acum" })).toHaveAttribute(
@@ -1412,36 +1581,93 @@ test("call button uses the tel: link", async ({ page }) => {
     "tel:+37368519822",
   );
 });
+
+test("header turns solid on scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  const header = page.getByRole("banner");
+  await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await page.mouse.wheel(0, 400);
+  await expect(header).toHaveCSS("background-color", "rgb(0, 0, 0)");
+});
+
+test("on mobile the header logo appears only once the header is solid", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/ro/");
+  const logo = page.getByRole("banner").getByRole("img", { name: "Auto VIT" });
+  await expect(logo).toBeHidden();
+  await page.mouse.wheel(0, 400);
+  await expect(logo).toBeVisible();
+});
 ```
 - [ ] **Step 3: `tests/e2e/hero.spec.ts`**
 ```ts
 import { expect, test } from "@playwright/test";
 
-test("plays the video when motion is allowed", async ({ page }) => {
+test("plays the video and syncs the glow when motion is allowed", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/ro/");
   await expect(page.getByTestId("hero-video")).toBeAttached();
+  await expect(page.getByTestId("hero-glow")).toHaveAttribute("data-state", "playing");
+  // the glow animation ends fully lit, like the poster
+  await expect(page.getByTestId("hero-glow")).toHaveCSS("opacity", "1", { timeout: 6000 });
 });
 
-test("shows only the poster with reduced motion", async ({ page }) => {
+test("shows only the poster, with the glow on, with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/ro/");
   await page.waitForLoadState("load");
   await expect(page.getByTestId("hero-video")).toHaveCount(0);
   await expect(page.getByRole("img", { name: /farurile/ })).toBeVisible();
+  await expect(page.getByTestId("hero-glow")).toHaveAttribute("data-state", "static");
+  await expect(page.getByTestId("hero-glow")).toHaveCSS("opacity", "1");
+});
+
+test("falls back to the lit poster when autoplay is blocked", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException("blocked", "NotAllowedError"));
+  });
+  await page.goto("/ro/");
+  await page.waitForLoadState("load");
+  await expect(page.getByTestId("hero-video")).toHaveCount(0);
+  await expect(page.getByTestId("hero-glow")).toHaveAttribute("data-state", "static");
+});
+
+test("hero actions: call and scroll to the form", async ({ page }) => {
+  await page.goto("/ro/");
+  const hero = page.locator("section", { has: page.locator("#hero-title") });
+  await expect(hero.getByRole("link", { name: "Sună acum" })).toHaveAttribute("href", "tel:+37368519822");
+  await expect(hero.getByRole("link", { name: "Cere o ofertă" })).toHaveAttribute("href", "#cerere");
+});
+
+test("the video never crops the logo on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/ro/");
+  const poster = page.getByRole("img", { name: /farurile/ });
+  const box = await poster.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(360);
 });
 ```
 - [ ] **Step 4: `tests/e2e/screenshots.spec.ts`**
 ```ts
 import { test } from "@playwright/test";
 
-const widths = [360, 768, 1024, 1440];
+// realistic screen heights for each width
+const sizes = [
+  [360, 780],
+  [768, 1024],
+  [1024, 768],
+  [1440, 900],
+] as const;
 
 for (const locale of ["ro", "ru"]) {
-  for (const width of widths) {
+  for (const [width, height] of sizes) {
     test(`screenshot ${locale} @${width}`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height });
       await page.goto(`/${locale}/`);
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: `docs/screenshots/${locale}-${width}.png`, fullPage: true });
