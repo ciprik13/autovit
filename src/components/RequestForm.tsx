@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/locale";
@@ -9,6 +10,10 @@ type Field = Exclude<keyof RequestInput, "website">;
 
 const FIELD_ORDER: Field[] = ["name", "phone", "car", "budget", "country", "message"];
 const COUNTRIES = ["usa", "europe", "korea", "china", "any"] as const;
+// Same limits as validateRequest, so nobody can type past them.
+const MAX_LENGTH = { name: 60, phone: 30, car: 80, budget: 40 } as const;
+// Spam trap field name: deliberately unlike anything browsers or password managers autofill.
+const TRAP_NAME = "fax_number_2";
 
 const inputClass =
   "glow mt-2 block w-full rounded-md border border-field-line bg-black px-3 py-3 text-white placeholder:text-silver aria-[invalid=true]:border-signal-red";
@@ -17,11 +22,13 @@ const inputClass =
 export function RequestForm({
   form,
   actions,
+  privacyLabel,
   countryNames,
   locale,
 }: {
   form: Dictionary["form"];
   actions: Pick<Dictionary["actions"], "send" | "sending">;
+  privacyLabel: string;
   countryNames: Dictionary["countryNames"];
   locale: Locale;
 }) {
@@ -37,10 +44,12 @@ export function RequestForm({
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (status === "sending") return; // the button stays enabled (keeps focus), so guard double sends here
     const fd = new FormData(e.currentTarget);
-    const input = Object.fromEntries(
-      [...FIELD_ORDER, "website"].map((k) => [k, String(fd.get(k) ?? "")]),
-    ) as RequestInput;
+    const input = {
+      ...Object.fromEntries(FIELD_ORDER.map((k) => [k, String(fd.get(k) ?? "")])),
+      website: String(fd.get(TRAP_NAME) ?? ""),
+    } as RequestInput;
 
     const result = validateRequest(input);
     if (!result.ok && !result.spam) {
@@ -100,6 +109,7 @@ export function RequestForm({
         type={opts.type ?? "text"}
         inputMode={opts.inputMode}
         autoComplete={opts.autoComplete}
+        maxLength={MAX_LENGTH[key]}
         aria-required="true"
         aria-invalid={errors[key] ? true : undefined}
         aria-describedby={describe(key, opts.hint)}
@@ -134,7 +144,7 @@ export function RequestForm({
           aria-describedby={describe("country")}
           className={`${inputClass} md:max-w-[calc(50%-0.75rem)]`}
         >
-          <option value="">—</option>
+          <option value="">{form.countryEmpty}</option>
           {COUNTRIES.map((c) => (
             <option key={c} value={c}>
               {countryNames[c]}
@@ -162,14 +172,26 @@ export function RequestForm({
 
       {/* Spam trap: invisible, out of the Tab order and hidden from screen readers. Bots fill it; people never see it. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label htmlFor="website">Website</label>
-        <input id="website" name="website" tabIndex={-1} autoComplete="off" />
+        <label htmlFor={TRAP_NAME}>Fax</label>
+        <input id={TRAP_NAME} name={TRAP_NAME} tabIndex={-1} autoComplete="off" />
       </div>
 
       <div className="md:col-span-2">
-        <button type="submit" disabled={status === "sending"} className="btn btn-primary glow w-full disabled:opacity-60 md:w-auto">
+        {/* aria-disabled instead of disabled: a disabled button drops keyboard focus to the page body. */}
+        <button
+          type="submit"
+          aria-disabled={status === "sending" ? true : undefined}
+          className="btn btn-primary glow w-full aria-disabled:cursor-wait aria-disabled:opacity-60 md:w-auto"
+        >
           {status === "sending" ? actions.sending : actions.send}
         </button>
+        <p className="mt-3 text-sm leading-normal text-silver">
+          {form.consent}{" "}
+          <Link href={`/${locale}/confidentialitate/`} className="glow rounded text-headlight underline underline-offset-4">
+            {privacyLabel}
+          </Link>
+          .
+        </p>
         <p role="status" className="mt-4 min-h-6 leading-normal">
           {status === "success" && form.success}
           {status === "failure" && form.failure}

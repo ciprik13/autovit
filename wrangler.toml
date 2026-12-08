@@ -1,0 +1,4 @@
+# Cloudflare Pages config, so local `npm run preview` and production use the same runtime settings.
+name = "autovit"
+pages_build_output_dir = "out"
+compatibility_date = "2025-09-01"

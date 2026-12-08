@@ -14,7 +14,7 @@ Node 22 is required (see `.nvmrc`).
 ## Build and preview with the form function (available from Phase 5)
 ```bash
 npm run build
-npm run preview      # wrangler pages dev out → http://localhost:8788/ro/
+npm run preview      # wrangler pages dev (settings in wrangler.toml) → http://localhost:8788/ro/
 ```
 Put local secrets in `.dev.vars` (never commit it):
 ```

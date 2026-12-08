@@ -49,6 +49,7 @@ test("footer repeats the links and the contacts", async ({ page }) => {
   for (const app of ["Viber", "WhatsApp", "Telegram", "TikTok"]) {
     await expect(footer.getByRole("link", { name: new RegExp(app) })).toHaveCount(1);
   }
+  await expect(page.getByRole("navigation", { name: "Navigare în subsol" })).toBeVisible();
   await expect(footer.getByText("© 2026 Auto VIT")).toBeVisible();
   await expect(footer.getByRole("link", { name: "Politica de confidențialitate" })).toHaveAttribute(
     "href",

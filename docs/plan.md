@@ -2492,6 +2492,16 @@ interface Env {
 type Context = { request: Request; env: Env };
 
 const MAX_BODY_BYTES = 8_000; // the form is small; refuse anything bigger
+const TELEGRAM_TIMEOUT_MS = 8_000;
+
+/** "null" (sandboxed frames) or anything unparsable counts as a foreign origin. */
+function sameHost(origin: string, url: string): boolean {
+  try {
+    return new URL(origin).host === new URL(url).host;
+  } catch {
+    return false;
+  }
+}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -2502,13 +2512,28 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     return json({ ok: false }, 500);
   }
 
+  // Only our own page may post. A plain HTML form on another site cannot send application/json
+  // without a CORS preflight (which this endpoint never answers), and a browser always sends Origin
+  // on cross-site POSTs. Requests without Origin (curl, server-to-server) pass; the honeypot and a
+  // Cloudflare rate-limiting rule cover those.
+  if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) {
+    return json({ ok: false, errors: {} }, 415);
+  }
+  const origin = request.headers.get("origin");
+  if (origin && !sameHost(origin, request.url)) return json({ ok: false, errors: {} }, 403);
+
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > MAX_BODY_BYTES) return json({ ok: false, errors: {} }, 413);
   const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) return json({ ok: false, errors: {} }, 413);
+  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return json({ ok: false, errors: {} }, 413);
 
   let body: Partial<Record<keyof RequestInput | "locale", unknown>>;
   try {
     body = JSON.parse(raw);
   } catch {
+    return json({ ok: false, errors: {} }, 400);
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return json({ ok: false, errors: {} }, 400);
   }
 
@@ -2530,16 +2555,24 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
 
   const locale = body.locale === "ru" ? "ru" : "ro";
   const base = env.TELEGRAM_API_BASE ?? "https://api.telegram.org";
-  const res = await fetch(`${base}/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      chat_id: env.TELEGRAM_CHAT_ID,
-      text: formatTelegramMessage(result.data, locale),
-      parse_mode: "HTML",
-      disable_web_page_preview: true,
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base}/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        chat_id: env.TELEGRAM_CHAT_ID,
+        text: formatTelegramMessage(result.data, locale),
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+      }),
+      // A hanging Telegram must not leave the visitor's button on "Se trimite…" forever.
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
+    });
+  } catch (err) {
+    console.error("request form: Telegram not reachable", String(err));
+    return json({ ok: false }, 502);
+  }
 
   if (!res.ok) {
     console.error("request form: Telegram answered", res.status, await res.text());
@@ -2556,10 +2589,10 @@ import { onRequestPost } from "../../functions/api/request";
 const env = { TELEGRAM_BOT_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" };
 const valid = { name: "Ion", phone: "068519822", car: "Toyota RAV4", budget: "20 000 €", locale: "ru" };
 
-function call(body: unknown, e: Partial<typeof env> = env) {
+function call(body: unknown, e: Partial<typeof env> = env, headers: Record<string, string> = {}) {
   const request = new Request("https://autovit.pages.dev/api/request", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
   return onRequestPost({ request, env: e as typeof env });
@@ -2627,6 +2660,59 @@ describe("POST /api/request", () => {
     vi.stubGlobal("fetch", fetchMock);
     await call({ ...valid, name: "<b>Ion</b>" });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).text).toContain("&lt;b&gt;Ion&lt;/b&gt;");
+  });
+
+  it("refuses a body that is not JSON by content type (415), so other sites' plain forms can't post", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await call(valid, env, { "content-type": "text/plain" });
+    expect(res.status).toBe(415);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses requests from another website (403)", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await call(valid, env, { origin: "https://evil.example" });
+    expect(res.status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("treats Origin: null as foreign (403), not a crash", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    expect((await call(valid, env, { origin: "null" })).status).toBe(403);
+  });
+
+  it("accepts requests from its own site", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 200 })));
+    expect((await call(valid, env, { origin: "https://autovit.pages.dev" })).status).toBe(200);
+  });
+
+  it("answers 400 (not a crash) to a JSON body that is not an object", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    expect((await call("null")).status).toBe(400);
+    expect((await call("[1,2]")).status).toBe(400);
+  });
+
+  it("answers 502 (not a crash) when Telegram can't be reached", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Network connection lost")));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await call(valid);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ ok: false });
+  });
+
+  it("gives up on Telegram after a timeout", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await call(valid);
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("measures the size limit in bytes", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    // 3000 Cyrillic letters = 3000 characters but 6000 bytes, plus the rest of the JSON
+    expect((await call({ ...valid, message: "я".repeat(4500) })).status).toBe(413);
   });
 });
 ```
@@ -2770,11 +2856,70 @@ test("people who prefer to talk get the phone and the messengers", async ({ page
   await expect(section.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", "https://wa.me/37368519822");
   await expect(section.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", "https://t.me/Turik_007");
 });
+
+test("keyboard focus stays on the button while sending and after the answer", async ({ page }) => {
+  let release: () => void = () => {};
+  const answered = new Promise<void>((r) => (release = r));
+  await page.route("**/api/request", async (route) => {
+    await answered;
+    await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+  });
+  await page.goto("/ro/#cerere");
+  await fillValid(page);
+  const button = page.getByRole("button", { name: "Trimite cererea" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const sending = page.getByRole("button", { name: "Se trimite…" });
+  await expect(sending).toBeFocused();
+  await expect(sending).toHaveAttribute("aria-disabled", "true");
+  release();
+  await expect(page.getByRole("status")).toHaveText(/Cererea a fost trimisă/);
+  await expect(page.getByRole("button", { name: "Trimite cererea" })).toBeFocused();
+});
+
+test("a second click while sending does not send twice", async ({ page }) => {
+  let calls = 0;
+  let release: () => void = () => {};
+  const answered = new Promise<void>((r) => (release = r));
+  await page.route("**/api/request", async (route) => {
+    calls++;
+    await answered;
+    await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+  });
+  await page.goto("/ro/#cerere");
+  await fillValid(page);
+  await page.getByRole("button", { name: "Trimite cererea" }).click();
+  // force: Playwright itself refuses to click aria-disabled buttons; a person can still press it
+  await page.getByRole("button", { name: "Se trimite…" }).click({ force: true });
+  release();
+  await expect(page.getByRole("status")).toHaveText(/Cererea a fost trimisă/);
+  expect(calls).toBe(1);
+});
+
+test("fields cannot be typed past the server's limits", async ({ page }) => {
+  await page.goto("/ro/#cerere");
+  await expect(page.getByLabel("Nume")).toHaveAttribute("maxlength", "60");
+  await expect(page.getByLabel("Marca și modelul dorit")).toHaveAttribute("maxlength", "80");
+  await expect(page.getByLabel("Buget")).toHaveAttribute("maxlength", "40");
+});
+
+test("the visitor is told how their data is used, next to the button", async ({ page }) => {
+  await page.goto("/ro/#cerere");
+  const form = page.locator("#cerere form");
+  await expect(form.getByText(/Trimițând cererea, ești de acord cu/)).toBeVisible();
+  await expect(form.getByRole("link", { name: "Politica de confidențialitate" })).toHaveAttribute("href", "/ro/confidentialitate/");
+});
+
+test("the country list starts with a readable empty choice", async ({ page }) => {
+  await page.goto("/ro/#cerere");
+  await expect(page.getByLabel("Țara de origine (opțional)").locator("option").first()).toHaveText("Alege țara");
+});
 ```
 - [ ] **Step 2:** `npm run build && npx playwright test form` — Expected: FAIL (no form).
 - [ ] **Step 3: Implement** `src/components/RequestForm.tsx`
 ```tsx
 "use client";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/locale";
@@ -2785,6 +2930,10 @@ type Field = Exclude<keyof RequestInput, "website">;
 
 const FIELD_ORDER: Field[] = ["name", "phone", "car", "budget", "country", "message"];
 const COUNTRIES = ["usa", "europe", "korea", "china", "any"] as const;
+// Same limits as validateRequest, so nobody can type past them.
+const MAX_LENGTH = { name: 60, phone: 30, car: 80, budget: 40 } as const;
+// Spam trap field name: deliberately unlike anything browsers or password managers autofill.
+const TRAP_NAME = "fax_number_2";
 
 const inputClass =
   "glow mt-2 block w-full rounded-md border border-field-line bg-black px-3 py-3 text-white placeholder:text-silver aria-[invalid=true]:border-signal-red";
@@ -2793,11 +2942,13 @@ const inputClass =
 export function RequestForm({
   form,
   actions,
+  privacyLabel,
   countryNames,
   locale,
 }: {
   form: Dictionary["form"];
   actions: Pick<Dictionary["actions"], "send" | "sending">;
+  privacyLabel: string;
   countryNames: Dictionary["countryNames"];
   locale: Locale;
 }) {
@@ -2813,10 +2964,12 @@ export function RequestForm({
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (status === "sending") return; // the button stays enabled (keeps focus), so guard double sends here
     const fd = new FormData(e.currentTarget);
-    const input = Object.fromEntries(
-      [...FIELD_ORDER, "website"].map((k) => [k, String(fd.get(k) ?? "")]),
-    ) as RequestInput;
+    const input = {
+      ...Object.fromEntries(FIELD_ORDER.map((k) => [k, String(fd.get(k) ?? "")])),
+      website: String(fd.get(TRAP_NAME) ?? ""),
+    } as RequestInput;
 
     const result = validateRequest(input);
     if (!result.ok && !result.spam) {
@@ -2876,6 +3029,7 @@ export function RequestForm({
         type={opts.type ?? "text"}
         inputMode={opts.inputMode}
         autoComplete={opts.autoComplete}
+        maxLength={MAX_LENGTH[key]}
         aria-required="true"
         aria-invalid={errors[key] ? true : undefined}
         aria-describedby={describe(key, opts.hint)}
@@ -2910,7 +3064,7 @@ export function RequestForm({
           aria-describedby={describe("country")}
           className={`${inputClass} md:max-w-[calc(50%-0.75rem)]`}
         >
-          <option value="">—</option>
+          <option value="">{form.countryEmpty}</option>
           {COUNTRIES.map((c) => (
             <option key={c} value={c}>
               {countryNames[c]}
@@ -2938,14 +3092,26 @@ export function RequestForm({
 
       {/* Spam trap: invisible, out of the Tab order and hidden from screen readers. Bots fill it; people never see it. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label htmlFor="website">Website</label>
-        <input id="website" name="website" tabIndex={-1} autoComplete="off" />
+        <label htmlFor={TRAP_NAME}>Fax</label>
+        <input id={TRAP_NAME} name={TRAP_NAME} tabIndex={-1} autoComplete="off" />
       </div>
 
       <div className="md:col-span-2">
-        <button type="submit" disabled={status === "sending"} className="btn btn-primary glow w-full disabled:opacity-60 md:w-auto">
+        {/* aria-disabled instead of disabled: a disabled button drops keyboard focus to the page body. */}
+        <button
+          type="submit"
+          aria-disabled={status === "sending" ? true : undefined}
+          className="btn btn-primary glow w-full aria-disabled:cursor-wait aria-disabled:opacity-60 md:w-auto"
+        >
           {status === "sending" ? actions.sending : actions.send}
         </button>
+        <p className="mt-3 text-sm leading-normal text-silver">
+          {form.consent}{" "}
+          <Link href={`/${locale}/confidentialitate/`} className="glow rounded text-headlight underline underline-offset-4">
+            {privacyLabel}
+          </Link>
+          .
+        </p>
         <p role="status" className="mt-4 min-h-6 leading-normal">
           {status === "success" && form.success}
           {status === "failure" && form.failure}
@@ -2987,7 +3153,13 @@ export function RequestSection({ t, locale }: { t: Dictionary; locale: Locale })
         </div>
       }
     >
-      <RequestForm form={t.form} actions={t.actions} countryNames={t.countryNames} locale={locale} />
+      <RequestForm
+        form={t.form}
+        actions={{ send: t.actions.send, sending: t.actions.sending }}
+        privacyLabel={t.footer.privacy}
+        countryNames={t.countryNames}
+        locale={locale}
+      />
     </SplitSection>
   );
 }
@@ -3071,7 +3243,7 @@ export function Faq({ t }: { t: Dictionary }) {
       <div className="border-y border-steel">
         {t.faq.items.map((item) => (
           <details key={item.q} className="group border-b border-steel last:border-b-0">
-            <summary className="glow flex cursor-pointer list-none items-start gap-4 rounded py-5 font-heading text-[1.1875rem] font-semibold leading-[1.3] marker:hidden lg:text-[1.375rem] [&::-webkit-details-marker]:hidden">
+            <summary className="glow flex cursor-pointer list-none items-start gap-4 rounded py-5 font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem] [&::-webkit-details-marker]:hidden">
               <span
                 aria-hidden="true"
                 className="mt-0.5 inline-block text-headlight transition-transform duration-200 ease-out group-open:rotate-45"
@@ -3164,7 +3336,7 @@ export function Footer({ t, locale }: { t: Dictionary; locale: Locale }) {
         <div className="md:col-span-4">
           <Logo className="h-14 w-auto" />
         </div>
-        <nav aria-label={t.nav.label} className="md:col-span-4">
+        <nav aria-label={t.nav.footerLabel} className="md:col-span-4">
           <ul role="list" className="space-y-1">
             {SECTIONS.map((id) => (
               <li key={id}>
@@ -3284,6 +3456,7 @@ test("footer repeats the links and the contacts", async ({ page }) => {
   for (const app of ["Viber", "WhatsApp", "Telegram", "TikTok"]) {
     await expect(footer.getByRole("link", { name: new RegExp(app) })).toHaveCount(1);
   }
+  await expect(page.getByRole("navigation", { name: "Navigare în subsol" })).toBeVisible();
   await expect(footer.getByText("© 2026 Auto VIT")).toBeVisible();
   await expect(footer.getByRole("link", { name: "Politica de confidențialitate" })).toHaveAttribute(
     "href",
@@ -3805,6 +3978,12 @@ When a custom domain is connected, rebuild with `NEXT_PUBLIC_SITE_URL=https://<d
 **Placeholder scan:** the only `[PLACEHOLDER]` strings are content the owner chose to supply later (JSON files); every code step is complete.
 
 **Type consistency:** `Locale`, `Dictionary`, `RequestInput`, `RequestErrors`, `ErrorCode`, `Car`, `contactLinks()` keys (`tel viber whatsapp telegram tiktok map`) are used with the same names in all tasks. Form field keys match `form.fields` keys and `validateRequest` keys (`name phone car budget country message`, plus `website`).
+
+## Before launch (Phase 8)
+
+- Cloudflare dashboard → the site's zone → Security → WAF → Rate limiting rules: one rule on path `/api/request`, e.g. 5 requests per 10 minutes per IP, action Block (the free plan includes one rule). The function already refuses other websites (403), non-JSON posts (415) and bodies over 8 KB (413), and has a honeypot; the rate limit covers scripts that post directly.
+- Real privacy policy text (Moldova Law 133/2011 on personal data): the form now says "Trimițând cererea, ești de acord cu Politica de confidențialitate" with a link, but the page text is still `[PLACEHOLDER]`.
+- Optional if spam appears: Cloudflare Turnstile (free) on the form.
 
 ## Open questions for the owner (do not block Phase 1)
 

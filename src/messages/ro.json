@@ -13,7 +13,8 @@
     "contact": "Contact",
     "openMenu": "Deschide meniul",
     "closeMenu": "Închide meniul",
-    "language": "Limba site-ului"
+    "language": "Limba site-ului",
+    "footerLabel": "Navigare în subsol"
   },
   "actions": {
     "call": "Sună acum",
@@ -149,9 +150,10 @@
       "invalidPhone": "Scrie un număr de telefon valid, de exemplu +373 68 519 822.",
       "invalidCountry": "Alege o țară din listă."
     },
-    "errorSummary": "Verifică câmpurile marcate.",
     "success": "Cererea a fost trimisă. Te contactăm în curând.",
-    "failure": "Cererea nu a fost trimisă. Încearcă din nou sau sună la +373 68 519 822."
+    "failure": "Cererea nu a fost trimisă. Încearcă din nou sau sună la +373 68 519 822.",
+    "countryEmpty": "Alege țara",
+    "consent": "Trimițând cererea, ești de acord cu"
   },
   "faq": {
     "title": "Întrebări frecvente",

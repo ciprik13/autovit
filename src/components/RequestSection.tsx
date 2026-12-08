@@ -28,7 +28,13 @@ export function RequestSection({ t, locale }: { t: Dictionary; locale: Locale })
         </div>
       }
     >
-      <RequestForm form={t.form} actions={t.actions} countryNames={t.countryNames} locale={locale} />
+      <RequestForm
+        form={t.form}
+        actions={{ send: t.actions.send, sending: t.actions.sending }}
+        privacyLabel={t.footer.privacy}
+        countryNames={t.countryNames}
+        locale={locale}
+      />
     </SplitSection>
   );
 }

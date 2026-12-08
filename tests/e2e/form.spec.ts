@@ -90,3 +90,61 @@ test("people who prefer to talk get the phone and the messengers", async ({ page
   await expect(section.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", "https://wa.me/37368519822");
   await expect(section.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", "https://t.me/Turik_007");
 });
+
+test("keyboard focus stays on the button while sending and after the answer", async ({ page }) => {
+  let release: () => void = () => {};
+  const answered = new Promise<void>((r) => (release = r));
+  await page.route("**/api/request", async (route) => {
+    await answered;
+    await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+  });
+  await page.goto("/ro/#cerere");
+  await fillValid(page);
+  const button = page.getByRole("button", { name: "Trimite cererea" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const sending = page.getByRole("button", { name: "Se trimite…" });
+  await expect(sending).toBeFocused();
+  await expect(sending).toHaveAttribute("aria-disabled", "true");
+  release();
+  await expect(page.getByRole("status")).toHaveText(/Cererea a fost trimisă/);
+  await expect(page.getByRole("button", { name: "Trimite cererea" })).toBeFocused();
+});
+
+test("a second click while sending does not send twice", async ({ page }) => {
+  let calls = 0;
+  let release: () => void = () => {};
+  const answered = new Promise<void>((r) => (release = r));
+  await page.route("**/api/request", async (route) => {
+    calls++;
+    await answered;
+    await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+  });
+  await page.goto("/ro/#cerere");
+  await fillValid(page);
+  await page.getByRole("button", { name: "Trimite cererea" }).click();
+  // force: Playwright itself refuses to click aria-disabled buttons; a person can still press it
+  await page.getByRole("button", { name: "Se trimite…" }).click({ force: true });
+  release();
+  await expect(page.getByRole("status")).toHaveText(/Cererea a fost trimisă/);
+  expect(calls).toBe(1);
+});
+
+test("fields cannot be typed past the server's limits", async ({ page }) => {
+  await page.goto("/ro/#cerere");
+  await expect(page.getByLabel("Nume")).toHaveAttribute("maxlength", "60");
+  await expect(page.getByLabel("Marca și modelul dorit")).toHaveAttribute("maxlength", "80");
+  await expect(page.getByLabel("Buget")).toHaveAttribute("maxlength", "40");
+});
+
+test("the visitor is told how their data is used, next to the button", async ({ page }) => {
+  await page.goto("/ro/#cerere");
+  const form = page.locator("#cerere form");
+  await expect(form.getByText(/Trimițând cererea, ești de acord cu/)).toBeVisible();
+  await expect(form.getByRole("link", { name: "Politica de confidențialitate" })).toHaveAttribute("href", "/ro/confidentialitate/");
+});
+
+test("the country list starts with a readable empty choice", async ({ page }) => {
+  await page.goto("/ro/#cerere");
+  await expect(page.getByLabel("Țara de origine (opțional)").locator("option").first()).toHaveText("Alege țara");
+});

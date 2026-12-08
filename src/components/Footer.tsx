@@ -16,7 +16,7 @@ export function Footer({ t, locale }: { t: Dictionary; locale: Locale }) {
         <div className="md:col-span-4">
           <Logo className="h-14 w-auto" />
         </div>
-        <nav aria-label={t.nav.label} className="md:col-span-4">
+        <nav aria-label={t.nav.footerLabel} className="md:col-span-4">
           <ul role="list" className="space-y-1">
             {SECTIONS.map((id) => (
               <li key={id}>
