@@ -29,14 +29,20 @@ export function Cars({ t, locale }: { t: Dictionary; locale: Locale }) {
         {cars.map((car) => (
           <li key={car.id} className="w-[min(80vw,320px)] shrink-0 snap-start lg:w-auto">
             <article className="glow-card relative flex h-full flex-col rounded-xl bg-graphite p-4 lg:p-5">
+              {/* A real photo fills the top of the card edge to edge; the silhouette placeholder sits centred. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={car.image}
                 alt={car.imageAlt[locale]}
-                width={640}
-                height={400}
+                width={800}
+                height={500}
                 loading="lazy"
-                className="aspect-[16/10] w-full object-contain p-6"
+                decoding="async"
+                className={
+                  car.image.endsWith(".svg")
+                    ? "aspect-[16/10] w-full object-contain p-6"
+                    : "-mx-4 -mt-4 aspect-[16/10] w-[calc(100%+2rem)] max-w-none rounded-t-xl object-cover lg:-mx-5 lg:-mt-5 lg:w-[calc(100%+2.5rem)]"
+                }
               />
               <p className="mt-4 text-sm leading-normal text-headlight">{t.cars.status[car.status]}</p>
               <h3 className="mt-1 font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem]">{car.model}</h3>

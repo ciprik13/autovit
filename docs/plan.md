@@ -19,7 +19,7 @@
 - Hours: RO `Lun–Vin 09:00–18:00, Sâm 10:00–14:00, Dum închis`; RU `Пн–Пт 09:00–18:00, Сб 10:00–14:00, Вс выходной`.
 - Fonts: Montserrat (headings), Inter (body). Subsets `latin`, `latin-ext`, `cyrillic`.
 - Color tokens (exact): black `#000000`, graphite `#39434B`, steel `#59636B`, silver `#C6CBCF`→`#F8F9F9`, headlight `#A9D4FF`, signal-red `#D0021B`, white `#FFFFFF`.
-- Contrast rule (found during planning, owner to confirm): steel `#59636B` fails AA as text (3.42:1 on black, 1.65:1 on graphite). Steel = decorative borders on black only. Secondary text = silver `#C6CBCF`. Form-field borders on graphite use an added token `field-line` `#8A949C` (3.27:1, passes the 3:1 non-text rule).
+- Contrast rule (found during planning, approved by the owner): steel `#59636B` fails AA as text (3.42:1 on black, 1.65:1 on graphite). Steel = decorative borders on black only. Secondary text = silver `#C6CBCF`. Form-field borders on graphite use an added token `field-line` `#8A949C` (3.27:1, passes the 3:1 non-text rule).
 - Red: thin rules + the single primary button style only.
 - Content not yet supplied is marked with the literal text `[PLACEHOLDER]` inside the JSON files: country lines, step timelines, "Why Auto VIT" points, FAQ answers, car cards. No invented reviews, ratings, statistics or stock photos.
 - Form delivery: Cloudflare Pages Function → Telegram Bot API. Secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. Never committed.
@@ -3987,6 +3987,6 @@ When a custom domain is connected, rebuild with `NEXT_PUBLIC_SITE_URL=https://<d
 
 ## Open questions for the owner (do not block Phase 1)
 
-1. Approve the contrast rule: steel only for borders on black, silver for secondary text, added `field-line #8A949C` for form borders.
+1. ~~Contrast rule~~ — approved by the owner: steel only for borders on black, silver for secondary text, `field-line #8A949C` for form borders.
 2. ~~Telegram link~~ — resolved: owner gave `@Turik_007`, link is `https://t.me/Turik_007`.
-3. Russian form of the street name in the Contact section.
+3. ~~Russian address~~ — approved: `ул. Кукорилор 16/1, Кишинёв`.
