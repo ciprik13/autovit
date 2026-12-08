@@ -68,3 +68,44 @@ html {
   background-clip: text;
   color: transparent;
 }
+
+/* Buttons and the "light up" interaction (docs/design.md §2). */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3rem;
+    padding: 0 1.5rem;
+    border-radius: 6px;
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    white-space: nowrap;
+    transition: box-shadow 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+  }
+  .btn-sm {
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    font-size: 0.875rem;
+  }
+  .btn-primary {
+    background: var(--color-signal-red);
+    color: var(--color-white);
+  }
+  .btn-secondary {
+    border: 1px solid var(--color-headlight);
+    color: var(--color-headlight);
+  }
+
+  /* Light, not fill: an ice-blue ring and soft glow on hover and keyboard focus.
+     The transparent outline keeps focus visible in Windows high-contrast mode, where box-shadow is removed. */
+  .glow:hover,
+  .glow:focus-visible {
+    box-shadow:
+      0 0 0 1px var(--color-headlight),
+      0 0 24px rgb(169 212 255 / 0.35);
+    outline: 2px solid transparent;
+  }
+}
