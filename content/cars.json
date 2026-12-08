@@ -160,5 +160,81 @@
       "ro": "Mercedes-Benz GLC 300 AMG, 2021",
       "ru": "Mercedes-Benz GLC 300 AMG, 2021"
     }
+  },
+  {
+    "id": "audi-a8-2019",
+    "model": "Audi A8",
+    "year": 2019,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 157000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 34000,
+    "image": "/cars/audi-a8-2019.webp",
+    "imageAlt": {
+      "ro": "Audi A8, 2019",
+      "ru": "Audi A8, 2019"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7716960844109696274"
+  },
+  {
+    "id": "bmw-x4-m40i-2021",
+    "model": "BMW X4 Sports Activity Coupe M40i",
+    "year": 2021,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 128000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 32000,
+    "image": "/cars/bmw-x4-m40i-2021.webp",
+    "imageAlt": {
+      "ro": "BMW X4 Sports Activity Coupe M40i, 2021",
+      "ru": "BMW X4 Sports Activity Coupe M40i, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7716956586299673864"
+  },
+  {
+    "id": "land-rover-range-rover-sport-2020",
+    "model": "Land Rover Range Rover Sport HSE",
+    "year": 2020,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 160000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 29000,
+    "image": "/cars/land-rover-range-rover-sport-2020.webp",
+    "imageAlt": {
+      "ro": "Land Rover Range Rover Sport HSE, 2020",
+      "ru": "Land Rover Range Rover Sport HSE, 2020"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7716946813420391698"
+  },
+  {
+    "id": "audi-a7-2020",
+    "model": "Audi A7 Prestige",
+    "year": 2020,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 128000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 35000,
+    "image": "/cars/audi-a7-2020.webp",
+    "imageAlt": {
+      "ro": "Audi A7 Prestige, 2020",
+      "ru": "Audi A7 Prestige, 2020"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7716913107578178834"
   }
 ]
