@@ -12,6 +12,8 @@ async function scrollDown(page: Page) {
 
 test("skip link is the first Tab stop and jumps to main", async ({ page }) => {
   await page.goto("/ro/");
+  // under heavy load a key press before the page has finished loading can be lost (flaky once in a parallel run)
+  await page.waitForLoadState("load");
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Sari la conținut" });
   await expect(skip).toBeFocused();

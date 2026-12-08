@@ -72,3 +72,10 @@ test("a car card lights up when its link has keyboard focus", async ({ page }) =
   await card.getByRole("link").focus();
   await expect(card).toHaveCSS("box-shadow", /169, 212, 255/);
 });
+
+test("the home pages carry real content: no [PLACEHOLDER] left", async ({ page }) => {
+  for (const locale of ["ro", "ru"]) {
+    await page.goto(`/${locale}/`);
+    await expect(page.locator("body"), `/${locale}/`).not.toContainText("[PLACEHOLDER]");
+  }
+});

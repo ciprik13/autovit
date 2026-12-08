@@ -33,22 +33,22 @@
       {
         "id": "usa",
         "name": "SUA",
-        "text": "[PLACEHOLDER] Licitații și dealeri; modele populare."
+        "text": "Mașini de la licitații și dealeri, de la sedanuri la SUV-uri premium: BMW, Audi, Mercedes-Benz. Îți arătăm istoricul și pozele înainte de cumpărare."
       },
       {
         "id": "europe",
         "name": "Europa",
-        "text": "[PLACEHOLDER] Dealeri și licitații; modele populare."
+        "text": "Mașini de la dealeri și licitații: Volkswagen, Škoda, BMW, Audi, Mercedes-Benz. Drumul e mai scurt, deci mașina ajunge de obicei mai repede."
       },
       {
         "id": "korea",
         "name": "Coreea de Sud",
-        "text": "[PLACEHOLDER] Dealeri și licitații; modele populare."
+        "text": "Hyundai, Kia și Genesis, dar și mărci germane, de la dealeri și licitații. Verificăm datele disponibile despre stare și rulaj înainte să alegi."
       },
       {
         "id": "china",
         "name": "China",
-        "text": "[PLACEHOLDER] Dealeri; modele populare."
+        "text": "Mașini electrice și hibride de la dealeri, de la mărci precum BYD, Zeekr și Geely. Te ajutăm să compari versiunile și dotările."
       }
     ]
   },
@@ -58,32 +58,32 @@
       {
         "title": "Cererea și bugetul",
         "text": "Ne spui ce mașină vrei și cât vrei să cheltui.",
-        "time": "[PLACEHOLDER] termen"
+        "time": "Durează câteva minute, la telefon sau prin formular."
       },
       {
         "title": "Căutare și selecție",
         "text": "Căutăm variante potrivite și ți le arătăm înainte de cumpărare.",
-        "time": "[PLACEHOLDER] termen"
+        "time": "Depinde de model, buget și piață."
       },
       {
         "title": "Cumpărare sau licitație",
         "text": "Cumpărăm mașina aleasă de la dealer sau la licitație.",
-        "time": "[PLACEHOLDER] termen"
+        "time": "După ce aprobi mașina și costul total."
       },
       {
         "title": "Transport",
         "text": "Organizăm transportul până în Moldova.",
-        "time": "[PLACEHOLDER] termen"
+        "time": "Cea mai lungă etapă; termenul depinde de țară."
       },
       {
         "title": "Vămuire",
         "text": "Ne ocupăm de actele vamale și de plata taxelor.",
-        "time": "[PLACEHOLDER] termen"
+        "time": "După sosirea mașinii și pregătirea actelor."
       },
       {
         "title": "Predare în Moldova",
         "text": "Primești mașina și actele, gata de înmatriculare.",
-        "time": "[PLACEHOLDER] termen"
+        "time": "Stabilim împreună ziua predării."
       }
     ]
   },
@@ -113,20 +113,20 @@
     "title": "De ce Auto VIT",
     "points": [
       {
-        "title": "[PLACEHOLDER] Costuri transparente",
-        "text": "[PLACEHOLDER] Vezi fiecare cost înainte de cumpărare."
+        "title": "Costuri transparente",
+        "text": "Vezi costul mașinii, transportul, taxele și comisionul înainte de cumpărare."
       },
       {
-        "title": "[PLACEHOLDER] Vămuire și înmatriculare",
-        "text": "[PLACEHOLDER] Ne ocupăm de acte până la numere."
+        "title": "Vămuire și înmatriculare",
+        "text": "Ne ocupăm de acte, de la vamă până la numere."
       },
       {
-        "title": "[PLACEHOLDER] O singură persoană de contact",
-        "text": "[PLACEHOLDER] Vorbești direct cu Vitalie, de la cerere la predare."
+        "title": "O singură persoană de contact",
+        "text": "Vorbești direct cu Vitalie, de la cerere până la predarea cheilor."
       },
       {
-        "title": "[PLACEHOLDER] Patru piețe",
-        "text": "[PLACEHOLDER] Alegem piața unde mașina ta e mai avantajoasă."
+        "title": "Patru piețe",
+        "text": "Comparăm ofertele din SUA, Europa, Coreea de Sud și China și îți spunem unde merită să cumperi."
       }
     ]
   },
@@ -165,27 +165,27 @@
     "items": [
       {
         "q": "Cât costă importul unei mașini?",
-        "a": "[PLACEHOLDER]"
+        "a": "Costul total include prețul mașinii, taxele de licitație sau de dealer, transportul, vămuirea și comisionul nostru. Acciza depinde în principal de motor și de vechimea mașinii. Spune-ne modelul și bugetul, iar noi îți trimitem un calcul detaliat înainte de cumpărare."
       },
       {
         "q": "Cât durează până primesc mașina?",
-        "a": "[PLACEHOLDER]"
+        "a": "Depinde de țară, de transport și de acte. Din Europa durează de obicei cel mai puțin, iar din SUA, Coreea de Sud și China mai mult, din cauza distanței. Îți spunem termenul estimativ înainte de cumpărare și te anunțăm dacă se schimbă."
       },
       {
         "q": "Ce documente sunt necesare?",
-        "a": "[PLACEHOLDER]"
+        "a": "De la tine avem nevoie de actul de identitate și, dacă te reprezentăm la vamă, de o procură. Noi pregătim actele mașinii: contractul sau factura, documentul de înmatriculare ori de proprietate și actele vamale. Îți spunem din timp dacă mai e nevoie de ceva."
       },
       {
         "q": "Cum se face plata?",
-        "a": "[PLACEHOLDER]"
+        "a": "Plata se face în etape, stabilite în contract înainte să începem. Vezi din timp ce sumă achiți, când și pentru ce. Nu cumpărăm nicio mașină fără acordul tău."
       },
       {
         "q": "Mașina are garanție?",
-        "a": "[PLACEHOLDER]"
+        "a": "Depinde de mașină, de vechime și de piață. Garanția producătorului din altă țară nu este întotdeauna valabilă în Moldova. Verificăm acest lucru și îți spunem ce garanție există înainte de cumpărare."
       },
       {
         "q": "Ce se întâmplă dacă mașina ajunge avariată?",
-        "a": "[PLACEHOLDER]"
+        "a": "La sosire comparăm starea mașinii cu pozele și actele de la preluare. Dacă apar daune noi din transport, le documentăm și ne ocupăm de reclamația către transportator sau asigurător, conform contractului."
       }
     ]
   },
