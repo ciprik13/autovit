@@ -3,6 +3,7 @@ import { Header } from "@/components/Header";
 import { Hero } from "@/components/Hero";
 import { HowItWorks } from "@/components/HowItWorks";
 import { ImportCountries } from "@/components/ImportCountries";
+import { RequestSection } from "@/components/RequestSection";
 import { SkipLink } from "@/components/SkipLink";
 import { WhyUs } from "@/components/WhyUs";
 import { getDictionary } from "@/lib/i18n";
@@ -21,7 +22,8 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
         <HowItWorks t={t} />
         <Cars t={t} locale={locale} />
         <WhyUs t={t} />
-        {/* sections added in Tasks 16, 17 */}
+        <RequestSection t={t} locale={locale} />
+        {/* sections added in Task 17 */}
       </main>
     </>
   );

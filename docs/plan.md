@@ -2678,7 +2678,14 @@ Expected: first → `{"ok":true}` and a message arrives in Telegram; second → 
 
 - [ ] **Step 1: Failing e2e test** `tests/e2e/form.spec.ts`
 ```ts
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function fillValid(page: Page) {
+  await page.getByLabel("Nume").fill("Ion");
+  await page.getByLabel("Telefon").fill("068519822");
+  await page.getByLabel("Marca și modelul dorit").fill("Toyota RAV4");
+  await page.getByLabel("Buget").fill("20 000 €");
+}
 
 test("shows errors for empty required fields and focuses the first", async ({ page }) => {
   await page.goto("/ro/#cerere");
@@ -2686,38 +2693,82 @@ test("shows errors for empty required fields and focuses the first", async ({ pa
   const name = page.getByLabel("Nume");
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(name).toBeFocused();
-  await expect(page.getByText("Completează acest câmp.").first()).toBeVisible();
+  await expect(page.locator("#name-error")).toHaveText(/Completează acest câmp\./);
+  // the error is announced with the field
+  await expect(name).toHaveAttribute("aria-describedby", /name-error/);
+  await expect(page.getByLabel("Buget")).toHaveAttribute("aria-invalid", "true");
 });
 
 test("shows a phone error for an invalid number", async ({ page }) => {
   await page.goto("/ro/#cerere");
   await page.getByLabel("Telefon").fill("abc");
   await page.getByRole("button", { name: "Trimite cererea" }).click();
-  await expect(page.getByText(/Scrie un număr de telefon valid/)).toBeVisible();
+  await expect(page.locator("#phone-error")).toHaveText(/Scrie un număr de telefon valid/);
 });
 
-test("submits a valid form and shows success", async ({ page }) => {
-  await page.route("**/api/request", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }),
-  );
+test("an error disappears once the field is fixed and the form is sent again", async ({ page }) => {
+  await page.route("**/api/request", (route) => route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }));
   await page.goto("/ro/#cerere");
-  await page.getByLabel("Nume").fill("Ion");
-  await page.getByLabel("Telefon").fill("068519822");
-  await page.getByLabel("Marca și modelul dorit").fill("Toyota RAV4");
-  await page.getByLabel("Buget").fill("20 000 €");
+  await page.getByRole("button", { name: "Trimite cererea" }).click();
+  await expect(page.locator("#name-error")).toBeVisible();
+  await fillValid(page);
+  await page.getByRole("button", { name: "Trimite cererea" }).click();
+  await expect(page.locator("#name-error")).toHaveCount(0);
+  await expect(page.getByLabel("Nume")).not.toHaveAttribute("aria-invalid", "true");
+});
+
+test("submits a valid form, sends the right data and shows success", async ({ page }) => {
+  let sent: Record<string, string> | null = null;
+  await page.route("**/api/request", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+  });
+  await page.goto("/ro/#cerere");
+  await fillValid(page);
+  await page.getByLabel("Țara de origine (opțional)").selectOption("korea");
   await page.getByRole("button", { name: "Trimite cererea" }).click();
   await expect(page.getByRole("status")).toHaveText(/Cererea a fost trimisă/);
+  expect(sent).toMatchObject({ name: "Ion", phone: "068519822", car: "Toyota RAV4", country: "korea", locale: "ro", website: "" });
+  // the form is cleared for a possible next request
+  await expect(page.getByLabel("Nume")).toHaveValue("");
 });
 
 test("shows the failure message when the server fails", async ({ page }) => {
   await page.route("**/api/request", (route) => route.fulfill({ status: 502, body: '{"ok":false}' }));
   await page.goto("/ro/#cerere");
-  await page.getByLabel("Nume").fill("Ion");
-  await page.getByLabel("Telefon").fill("068519822");
-  await page.getByLabel("Marca și modelul dorit").fill("Toyota RAV4");
-  await page.getByLabel("Buget").fill("20 000 €");
+  await fillValid(page);
   await page.getByRole("button", { name: "Trimite cererea" }).click();
   await expect(page.getByRole("status")).toHaveText(/nu a fost trimisă/);
+  // nothing the visitor typed is lost
+  await expect(page.getByLabel("Nume")).toHaveValue("Ion");
+});
+
+test("shows field errors returned by the server", async ({ page }) => {
+  await page.route("**/api/request", (route) =>
+    route.fulfill({ status: 400, contentType: "application/json", body: '{"ok":false,"errors":{"phone":"invalidPhone"}}' }),
+  );
+  await page.goto("/ro/#cerere");
+  await fillValid(page);
+  await page.getByRole("button", { name: "Trimite cererea" }).click();
+  await expect(page.locator("#phone-error")).toHaveText(/Scrie un număr de telefon valid/);
+  await expect(page.getByLabel("Telefon")).toBeFocused();
+});
+
+test("the spam trap is not reachable with the keyboard", async ({ page }) => {
+  await page.goto("/ro/#cerere");
+  await page.getByLabel("Mesaj (opțional)").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Trimite cererea" })).toBeFocused();
+});
+
+test("people who prefer to talk get the phone and the messengers", async ({ page }) => {
+  await page.goto("/ro/");
+  const section = page.locator("#cerere");
+  await expect(section.getByText("Preferi să vorbești?")).toBeVisible();
+  await expect(section.getByRole("link", { name: /\+373 68 519 822/ })).toHaveAttribute("href", "tel:+37368519822");
+  await expect(section.getByRole("link", { name: /Viber/ })).toHaveAttribute("href", "viber://chat?number=%2B37368519822");
+  await expect(section.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", "https://wa.me/37368519822");
+  await expect(section.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", "https://t.me/Turik_007");
 });
 ```
 - [ ] **Step 2:** `npm run build && npx playwright test form` — Expected: FAIL (no form).
@@ -2730,25 +2781,47 @@ import type { Locale } from "@/lib/locale";
 import { validateRequest, type RequestErrors, type RequestInput } from "@/lib/validate-request";
 
 type Status = "idle" | "sending" | "success" | "failure";
-const FIELD_ORDER: (keyof RequestInput)[] = ["name", "phone", "car", "budget", "country", "message"];
+type Field = Exclude<keyof RequestInput, "website">;
 
-export function RequestForm({ t, locale }: { t: Dictionary; locale: Locale }) {
+const FIELD_ORDER: Field[] = ["name", "phone", "car", "budget", "country", "message"];
+const COUNTRIES = ["usa", "europe", "korea", "china", "any"] as const;
+
+const inputClass =
+  "glow mt-2 block w-full rounded-md border border-field-line bg-black px-3 py-3 text-white placeholder:text-silver aria-[invalid=true]:border-signal-red";
+
+/** Gets only the texts it needs: a client component's props are serialized into every page. */
+export function RequestForm({
+  form,
+  actions,
+  countryNames,
+  locale,
+}: {
+  form: Dictionary["form"];
+  actions: Pick<Dictionary["actions"], "send" | "sending">;
+  countryNames: Dictionary["countryNames"];
+  locale: Locale;
+}) {
   const [errors, setErrors] = useState<RequestErrors>({});
   const [status, setStatus] = useState<Status>("idle");
   const formRef = useRef<HTMLFormElement>(null);
+
+  function showErrors(next: RequestErrors) {
+    setErrors(next);
+    const first = FIELD_ORDER.find((k) => next[k]);
+    if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const input = Object.fromEntries(
-      ["name", "phone", "car", "budget", "country", "message", "website"].map((k) => [k, String(fd.get(k) ?? "")]),
+      [...FIELD_ORDER, "website"].map((k) => [k, String(fd.get(k) ?? "")]),
     ) as RequestInput;
 
     const result = validateRequest(input);
     if (!result.ok && !result.spam) {
-      setErrors(result.errors);
-      const first = FIELD_ORDER.find((k) => result.errors[k]);
-      if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      setStatus("idle");
+      showErrors(result.errors);
       return;
     }
     setErrors({});
@@ -2759,6 +2832,15 @@ export function RequestForm({ t, locale }: { t: Dictionary; locale: Locale }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...input, locale }),
       });
+      if (res.status === 400) {
+        // The server uses the same rules; if it still disagrees, show its field errors.
+        const body = (await res.json().catch(() => ({}))) as { errors?: RequestErrors };
+        if (body.errors && Object.keys(body.errors).length) {
+          setStatus("idle");
+          showErrors(body.errors);
+          return;
+        }
+      }
       setStatus(res.ok ? "success" : "failure");
       if (res.ok) formRef.current?.reset();
     } catch {
@@ -2766,89 +2848,151 @@ export function RequestForm({ t, locale }: { t: Dictionary; locale: Locale }) {
     }
   }
 
-  const field = (key: keyof RequestInput, opts: { type?: string; autoComplete?: string; hint?: string; required?: boolean } = {}) => {
-    const err = errors[key];
-    const describedBy = [opts.hint ? `${key}-hint` : "", err ? `${key}-error` : ""].filter(Boolean).join(" ") || undefined;
-    return (
-      <div>
-        <label htmlFor={key} className="block font-medium">{t.form.fields[key as keyof typeof t.form.fields]}</label>
-        {opts.hint && <p id={`${key}-hint`} className="text-sm text-silver">{opts.hint}</p>}
-        <input
-          id={key}
-          name={key}
-          type={opts.type ?? "text"}
-          autoComplete={opts.autoComplete}
-          aria-required={opts.required || undefined}
-          aria-invalid={err ? true : undefined}
-          aria-describedby={describedBy}
-          className="mt-2 w-full rounded border border-field-line bg-graphite px-3 py-2 text-white aria-[invalid=true]:border-signal-red"
-        />
-        {err && <p id={`${key}-error`} className="mt-1 text-sm text-white">⚠ {t.form.errors[err]}</p>}
-      </div>
+  // Error and hint ids are wired to the field with aria-describedby, so they are read with it.
+  const describe = (key: Field, hint?: string) =>
+    [hint ? `${key}-hint` : "", errors[key] ? `${key}-error` : ""].filter(Boolean).join(" ") || undefined;
+
+  const error = (key: Field) =>
+    errors[key] && (
+      <p id={`${key}-error`} className="mt-2 flex gap-2 text-sm leading-normal text-white">
+        <span aria-hidden="true" className="text-signal-red">
+          ●
+        </span>
+        {form.errors[errors[key]!]}
+      </p>
     );
-  };
+
+  const text = (
+    key: "name" | "phone" | "car" | "budget",
+    opts: { type?: string; autoComplete?: string; hint?: string; inputMode?: "tel" } = {},
+  ) => (
+    <div>
+      <label htmlFor={key} className="block font-medium">
+        {form.fields[key]}
+      </label>
+      <input
+        id={key}
+        name={key}
+        type={opts.type ?? "text"}
+        inputMode={opts.inputMode}
+        autoComplete={opts.autoComplete}
+        aria-required="true"
+        aria-invalid={errors[key] ? true : undefined}
+        aria-describedby={describe(key, opts.hint)}
+        className={inputClass}
+      />
+      {/* Hint under the field, so inputs in the two columns line up. */}
+      {opts.hint && (
+        <p id={`${key}-hint`} className="mt-1.5 text-sm leading-normal text-silver">
+          {opts.hint}
+        </p>
+      )}
+      {error(key)}
+    </div>
+  );
 
   return (
-    <section id="cerere" aria-labelledby="form-title" className="mx-auto max-w-3xl px-4 py-20">
-      <h2 id="form-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">{t.form.title}</h2>
-      <p className="mt-3 text-silver">{t.form.lead}</p>
-      <form ref={formRef} noValidate onSubmit={onSubmit} className="mt-8 grid gap-6 md:grid-cols-2">
-        {field("name", { autoComplete: "name", required: true })}
-        {field("phone", { type: "tel", autoComplete: "tel", hint: t.form.hints.phone, required: true })}
-        {field("car", { required: true })}
-        {field("budget", { hint: t.form.hints.budget, required: true })}
-        <div>
-          <label htmlFor="country" className="block font-medium">{t.form.fields.country}</label>
-          <select
-            id="country"
-            name="country"
-            aria-invalid={errors.country ? true : undefined}
-            className="mt-2 w-full rounded border border-field-line bg-graphite px-3 py-2 text-white"
-            defaultValue=""
-          >
-            <option value="">—</option>
-            {(["usa", "europe", "korea", "china", "any"] as const).map((c) => (
-              <option key={c} value={c}>{t.countryNames[c]}</option>
-            ))}
-          </select>
-        </div>
-        <div className="md:col-span-2">
-          <label htmlFor="message" className="block font-medium">{t.form.fields.message}</label>
-          <textarea
-            id="message"
-            name="message"
-            rows={4}
-            maxLength={1000}
-            aria-invalid={errors.message ? true : undefined}
-            aria-describedby={errors.message ? "message-error" : undefined}
-            className="mt-2 w-full rounded border border-field-line bg-graphite px-3 py-2 text-white"
-          />
-          {errors.message && <p id="message-error" className="mt-1 text-sm text-white">⚠ {t.form.errors[errors.message]}</p>}
-        </div>
-        {/* honeypot: hidden from people and screen readers */}
-        <div aria-hidden="true" className="absolute left-[-9999px]">
-          <label htmlFor="website">Website</label>
-          <input id="website" name="website" tabIndex={-1} autoComplete="off" />
-        </div>
-        <div className="md:col-span-2">
-          <button
-            type="submit"
-            disabled={status === "sending"}
-            className="rounded bg-signal-red px-6 py-3 font-semibold text-white disabled:opacity-60"
-          >
-            {status === "sending" ? t.actions.sending : t.actions.send}
-          </button>
-          <p role="status" aria-live="polite" className="mt-4 min-h-6">
-            {status === "success" && t.form.success}
-            {status === "failure" && t.form.failure}
-          </p>
-        </div>
-      </form>
-    </section>
+    <form ref={formRef} noValidate onSubmit={onSubmit} className="relative grid gap-6 rounded-xl bg-graphite p-5 md:grid-cols-2 lg:p-8">
+      {text("name", { autoComplete: "name" })}
+      {text("phone", { type: "tel", inputMode: "tel", autoComplete: "tel", hint: form.hints.phone })}
+      {text("car")}
+      {text("budget", { hint: form.hints.budget })}
+
+      <div className="md:col-span-2">
+        <label htmlFor="country" className="block font-medium">
+          {form.fields.country}
+        </label>
+        <select
+          id="country"
+          name="country"
+          defaultValue=""
+          aria-invalid={errors.country ? true : undefined}
+          aria-describedby={describe("country")}
+          className={`${inputClass} md:max-w-[calc(50%-0.75rem)]`}
+        >
+          <option value="">—</option>
+          {COUNTRIES.map((c) => (
+            <option key={c} value={c}>
+              {countryNames[c]}
+            </option>
+          ))}
+        </select>
+        {error("country")}
+      </div>
+
+      <div className="md:col-span-2">
+        <label htmlFor="message" className="block font-medium">
+          {form.fields.message}
+        </label>
+        <textarea
+          id="message"
+          name="message"
+          rows={4}
+          maxLength={1000}
+          aria-invalid={errors.message ? true : undefined}
+          aria-describedby={describe("message")}
+          className={inputClass}
+        />
+        {error("message")}
+      </div>
+
+      {/* Spam trap: invisible, out of the Tab order and hidden from screen readers. Bots fill it; people never see it. */}
+      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+        <label htmlFor="website">Website</label>
+        <input id="website" name="website" tabIndex={-1} autoComplete="off" />
+      </div>
+
+      <div className="md:col-span-2">
+        <button type="submit" disabled={status === "sending"} className="btn btn-primary glow w-full disabled:opacity-60 md:w-auto">
+          {status === "sending" ? actions.sending : actions.send}
+        </button>
+        <p role="status" className="mt-4 min-h-6 leading-normal">
+          {status === "success" && form.success}
+          {status === "failure" && form.failure}
+        </p>
+      </div>
+    </form>
   );
 }
 ```
-- [ ] **Step 4:** Add `<RequestForm t={t} locale={locale} />` after `<WhyUs>`. Run `npm run build && npx playwright test form` — Expected: PASS.
+- [ ] **Step 3b: Section** `src/components/RequestSection.tsx` (server component; the client `RequestForm` gets only the texts it needs). Add `form.altTitle` / `form.altText` to both dictionaries. `ContactButtons` (Task 17 Step 1) is created here already, because the "Preferi să vorbești?" block uses it.
+```tsx
+import type { Dictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/locale";
+import { CONTACT, contactLinks } from "@/lib/contact";
+import { ContactButtons } from "./ContactButtons";
+import { RequestForm } from "./RequestForm";
+import { SplitSection } from "./SplitSection";
+
+/** The conversion block (design.md §8): the form, and next to it the same request by phone or messenger. */
+export function RequestSection({ t, locale }: { t: Dictionary; locale: Locale }) {
+  return (
+    <SplitSection
+      id="cerere"
+      title={t.form.title}
+      intro={<p className="lg:text-lg lg:leading-[1.6]">{t.form.lead}</p>}
+      action={
+        <div>
+          <h3 className="font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem]">{t.form.altTitle}</h3>
+          <p className="mt-2 max-w-[40ch] text-silver">{t.form.altText}</p>
+          <a
+            href={contactLinks().tel}
+            className="glow mt-4 inline-block rounded font-heading text-[1.375rem] font-semibold tabular-nums text-white"
+          >
+            {CONTACT.phoneDisplay}
+          </a>
+          <div className="mt-4">
+            <ContactButtons writeOn={t.contact.writeOn} />
+          </div>
+        </div>
+      }
+    >
+      <RequestForm form={t.form} actions={t.actions} countryNames={t.countryNames} locale={locale} />
+    </SplitSection>
+  );
+}
+```
+- [ ] **Step 4:** Add `<RequestSection t={t} locale={locale} />` after `<WhyUs>`. Run `npm run build && npx playwright test form` — Expected: PASS.
 - [ ] **Step 5:** `git add -A && git commit -m "feat: add request form with validation"`
 
 ### Task 17: FAQ, Contact, Footer, privacy page
@@ -2860,30 +3004,46 @@ export function RequestForm({ t, locale }: { t: Dictionary; locale: Locale }) {
 - [ ] **Step 1: `ContactButtons.tsx`**
 ```tsx
 import type { Dictionary } from "@/lib/i18n";
-import { CONTACT, contactLinks } from "@/lib/contact";
+import { contactLinks, type ContactLinks } from "@/lib/contact";
 
-export function ContactButtons({ t, compact = false }: { t: Dictionary; compact?: boolean }) {
-  const l = contactLinks();
-  const items = [
-    { href: l.viber, label: "Viber" },
-    { href: l.whatsapp, label: "WhatsApp" },
-    { href: l.telegram, label: "Telegram" },
-    { href: l.tiktok, label: "TikTok" },
-  ];
-  const cls = compact
-    ? "text-silver hover:text-headlight"
-    : "rounded border border-steel px-4 py-2 hover:border-headlight hover:text-headlight";
+type Channel = "viber" | "whatsapp" | "telegram" | "tiktok";
+
+const LABELS: Record<Channel, string> = {
+  viber: "Viber",
+  whatsapp: "WhatsApp",
+  telegram: "Telegram",
+  tiktok: "TikTok",
+};
+
+/**
+ * Messenger / social buttons. The visible label is the app name; screen readers hear
+ * "Scrie-ne pe Viber" (the visible word stays part of the name, for voice control).
+ * variant "buttons": outlined buttons. variant "links": plain text links (footer).
+ */
+export function ContactButtons({
+  writeOn,
+  channels = ["viber", "whatsapp", "telegram"],
+  variant = "buttons",
+}: {
+  writeOn: Dictionary["contact"]["writeOn"];
+  channels?: Channel[];
+  variant?: "buttons" | "links";
+}) {
+  const links: ContactLinks = contactLinks();
   return (
-    <ul className="flex flex-wrap gap-3">
-      <li>
-        <a href={l.tel} className={compact ? cls : "rounded bg-signal-red px-4 py-2 font-semibold text-white"}>
-          {t.actions.call}: {CONTACT.phoneDisplay}
-        </a>
-      </li>
-      {items.map((i) => (
-        <li key={i.label}>
-          <a href={i.href} className={cls} target={i.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">
-            {i.label === "TikTok" ? "TikTok" : `${t.contact.writeOn} ${i.label}`}
+    <ul role="list" className={variant === "buttons" ? "flex flex-wrap gap-3" : "flex flex-wrap gap-x-5 gap-y-2"}>
+      {channels.map((c) => (
+        <li key={c}>
+          <a
+            href={links[c]}
+            className={
+              variant === "buttons"
+                ? "btn btn-sm glow border border-steel text-white hover:border-headlight"
+                : "glow rounded text-silver transition-colors hover:text-white"
+            }
+          >
+            {c !== "tiktok" && <span className="sr-only">{writeOn} </span>}
+            {LABELS[c]}
           </a>
         </li>
       ))}

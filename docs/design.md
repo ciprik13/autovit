@@ -28,7 +28,7 @@ The subject is a man who goes abroad and brings back the exact car you asked for
 | `field-line` | `#8A949C` | Input borders on graphite (3.27:1, passes the 3:1 rule for controls). |
 | `silver` → `silver-light` | `#C6CBCF` → `#F8F9F9` | Secondary text (silver). Headings (silver-light). The metallic gradient (top silver-light → bottom silver) only on the hero headline and the logo. |
 | `headlight` | `#A9D4FF` | Light: glows, focus rings, links, active states, step numbers. |
-| `signal-red` | `#D0021B` | Primary button ("Sună acum", "Trimite cererea") and the single thin rule in the footer. Nothing else. |
+| `signal-red` | `#D0021B` | Primary button ("Sună acum", "Trimite cererea") and the single thin rule in the footer. One functional exception: a form field with an error gets a red border (3.71:1 on black) and a small red dot before its message; the message text itself stays white, because red text on black fails AA. |
 | `white` | `#FFFFFF` | Body text. |
 
 **Glow recipe** (the only "effect" on the page):
@@ -296,7 +296,7 @@ On mobile the header's red "Sună acum" is hidden (no room) and lives in the men
 - **Cum lucrăm:** the only numbered element. A vertical steel line with six numbered stops; the number is drawn as an ice-blue ring (light) on black. Each step: title, one sentence, timeline in silver small text. Left column sticky on desktop.
 - **Mașini:** the only cards, because cars are objects. Photo on graphite (until real photos exist, the logo's car silhouette in silver, centred, so the placeholder is honest). Status in headlight text, model H3, year and origin as a two-item `dl`, "Preț la cerere" in white 600. The whole card is one link (stretched link: the "Întreabă de această mașină" link's `::after` covers the card); hover/focus lights up the card edge, not the small link.
 - **De ce Auto VIT:** four short points as plain text in a 2×2 grid, no icons, no boxes. Red "Sună acum" under the heading on the left.
-- **Cerere:** the conversion block. Form on one graphite panel; next to it (desktop) or under it (mobile) the alternative for people who would rather talk: phone and three messenger buttons. The two halves answer the same question two ways.
+- **Cerere:** the conversion block. Inputs are black wells inside the graphite panel (white text on black, field-line border); hints sit under the field so the two columns line up. Form on one graphite panel; next to it (desktop) or under it (mobile) the alternative for people who would rather talk: phone and three messenger buttons. The two halves answer the same question two ways.
 - **Întrebări:** native `<details>`, hairline between items, `+` in headlight turns into `×` when open.
 - **Contact:** three plain facts in columns, then the channel buttons. The map is a link, not an embedded iframe (faster, no cookies, no consent banner).
 - **Footer:** the single thin red rule (1 px, full container width) echoes the line under the wordmark. Logo, repeated links, contacts, ©, privacy link.
