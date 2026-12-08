@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import data from "../../content/cars.json";
 import { parseCars } from "@/lib/cars";
+import { formatEur, formatKm } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/locale";
 
@@ -39,7 +40,7 @@ export function Cars({ t, locale }: { t: Dictionary; locale: Locale }) {
               />
               <p className="mt-4 text-sm leading-normal text-headlight">{t.cars.status[car.status]}</p>
               <h3 className="mt-1 font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem]">{car.model}</h3>
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 text-sm leading-normal">
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm leading-normal">
                 <div>
                   <dt className="text-silver">{t.cars.year}</dt>
                   <dd className="mt-0.5 text-white">{car.year}</dd>
@@ -48,8 +49,27 @@ export function Cars({ t, locale }: { t: Dictionary; locale: Locale }) {
                   <dt className="text-silver">{t.cars.origin}</dt>
                   <dd className="mt-0.5 text-white">{t.countryNames[car.origin]}</dd>
                 </div>
+                {car.mileageKm !== undefined && (
+                  <div>
+                    <dt className="text-silver">{t.cars.mileage}</dt>
+                    <dd className="mt-0.5 tabular-nums text-white">{formatKm(car.mileageKm, locale)}</dd>
+                  </div>
+                )}
+                {car.engine && (
+                  <div>
+                    <dt className="text-silver">{t.cars.engine}</dt>
+                    <dd className="mt-0.5 text-white">{car.engine[locale]}</dd>
+                  </div>
+                )}
               </dl>
-              <p className="mt-4 font-semibold">{t.cars.priceOnRequest}</p>
+              {car.priceEur ? (
+                <p className="mt-4">
+                  <span className="block font-heading text-[1.375rem] font-semibold tabular-nums">{formatEur(car.priceEur, locale)}</span>
+                  <span className="block text-sm leading-normal text-silver">{t.cars.priceEstimate}</span>
+                </p>
+              ) : (
+                <p className="mt-4 font-semibold">{t.cars.priceOnRequest}</p>
+              )}
               <p className="mt-auto pt-3 text-sm leading-normal">
                 {/* Stretched link: its ::after covers the whole card, so the card is the target and its edge lights up. */}
                 <a

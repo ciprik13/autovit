@@ -94,9 +94,13 @@
     "origin": "Origine",
     "status": {
       "available": "Disponibilă acum",
-      "delivered": "Adusă pentru client"
+      "delivered": "Adusă pentru client",
+      "offer": "Poate fi adusă la comandă"
     },
-    "askAbout": "Întreabă de această mașină"
+    "askAbout": "Întreabă de această mașină",
+    "mileage": "Rulaj",
+    "engine": "Motor",
+    "priceEstimate": "Preț estimativ, la cheie în Moldova"
   },
   "countryNames": {
     "usa": "SUA",

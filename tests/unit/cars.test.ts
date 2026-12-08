@@ -43,6 +43,21 @@ describe("parseCars", () => {
   it("rejects an image path that is not absolute", () => {
     expect(() => parseCars([{ ...good, image: "cars/a.webp" }])).toThrow(/image/);
   });
+  it("accepts the optional details: mileage, engine and an estimated price", () => {
+    const engine = { ro: "3.0 benzină", ru: "3.0 бензин" };
+    const car = parseCars([{ ...good, status: "offer", mileageKm: 150000, engine, priceEur: 23800 }])[0];
+    expect(car).toMatchObject({ status: "offer", mileageKm: 150000, engine, priceEur: 23800 });
+  });
+  it("needs the engine in both languages", () => {
+    expect(() => parseCars([{ ...good, engine: "3.0 benzină" }])).toThrow(/engine/);
+  });
+  it("rejects a price that is not a positive whole number of euros", () => {
+    expect(() => parseCars([{ ...good, priceEur: "23.800€" }])).toThrow(/priceEur/);
+    expect(() => parseCars([{ ...good, priceEur: -5 }])).toThrow(/priceEur/);
+  });
+  it("rejects a mileage that is not a whole number of km", () => {
+    expect(() => parseCars([{ ...good, mileageKm: "150.000km" }])).toThrow(/mileageKm/);
+  });
   it("rejects duplicate ids", () => {
     expect(() => parseCars([good, good])).toThrow(/duplicate id/);
   });

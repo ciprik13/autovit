@@ -6,10 +6,18 @@ export type Car = {
   model: string;
   year: number;
   origin: Origin;
-  status: "available" | "delivered";
+  /** available = in stock now; delivered = brought for a client; offer = can be brought to order */
+  status: "available" | "delivered" | "offer";
   image: string;
   imageAlt: { ro: string; ru: string };
+  mileageKm?: number;
+  engine?: { ro: string; ru: string };
+  /** estimated price, turnkey in Moldova, whole euros */
+  priceEur?: number;
 };
+
+export const STATUSES = ["available", "delivered", "offer"] as const;
+const isWhole = (v: unknown, min: number) => Number.isInteger(v) && (v as number) >= min;
 
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
 
@@ -37,10 +45,16 @@ export function parseCars(data: unknown): Car[] {
     if (!isText(c.model)) fail("model");
     if (!Number.isInteger(c.year) || (c.year as number) < 1990 || (c.year as number) > 2100) fail("year");
     if (!ORIGINS.includes(c.origin as Origin)) fail("origin");
-    if (c.status !== "available" && c.status !== "delivered") fail("status");
+    if (!STATUSES.includes(c.status as Car["status"])) fail("status");
     if (!isText(c.image) || !(c.image as string).startsWith("/")) fail("image");
     const alt = c.imageAlt as Record<string, unknown> | undefined;
     if (!alt || typeof alt !== "object" || !isText(alt.ro) || !isText(alt.ru)) fail("imageAlt");
+    if (c.mileageKm !== undefined && !isWhole(c.mileageKm, 0)) fail("mileageKm (whole km, e.g. 150000)");
+    const eng = c.engine as Record<string, unknown> | undefined;
+    if (eng !== undefined && (typeof eng !== "object" || eng === null || !isText(eng.ro) || !isText(eng.ru))) {
+      fail("engine (needs ro and ru)");
+    }
+    if (c.priceEur !== undefined && !isWhole(c.priceEur, 1)) fail("priceEur (whole euros, e.g. 23800)");
     return c as unknown as Car;
   });
 }

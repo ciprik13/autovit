@@ -1,29 +1,146 @@
 [
   {
-    "id": "placeholder-1",
-    "model": "[PLACEHOLDER] Marca Model",
+    "id": "audi-a6-2019",
+    "model": "Audi A6 Premium Plus 55 TFSI",
+    "year": 2019,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 150000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 23800,
+    "image": "/brand/car.svg",
+    "imageAlt": {
+      "ro": "Audi A6 Premium Plus 55 TFSI, 2019",
+      "ru": "Audi A6 Premium Plus 55 TFSI, 2019"
+    }
+  },
+  {
+    "id": "audi-q8-2019",
+    "model": "Audi Q8 Prestige",
+    "year": 2019,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 130000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 35000,
+    "image": "/brand/car.svg",
+    "imageAlt": {
+      "ro": "Audi Q8 Prestige, 2019",
+      "ru": "Audi Q8 Prestige, 2019"
+    }
+  },
+  {
+    "id": "bmw-840i-2020",
+    "model": "BMW 840i Gran Coupe M Sport",
+    "year": 2020,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 150000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 41500,
+    "image": "/brand/car.svg",
+    "imageAlt": {
+      "ro": "BMW 840i Gran Coupe M Sport, 2020",
+      "ru": "BMW 840i Gran Coupe M Sport, 2020"
+    }
+  },
+  {
+    "id": "bmw-m340i-2020",
+    "model": "BMW M340i",
+    "year": 2020,
+    "origin": "korea",
+    "status": "offer",
+    "mileageKm": 110000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 38000,
+    "image": "/brand/car.svg",
+    "imageAlt": {
+      "ro": "BMW M340i, 2020",
+      "ru": "BMW M340i, 2020"
+    }
+  },
+  {
+    "id": "mercedes-gls-450-2022",
+    "model": "Mercedes-Benz GLS 450 4Matic",
     "year": 2022,
     "origin": "usa",
-    "status": "delivered",
+    "status": "offer",
+    "mileageKm": 125000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 40000,
     "image": "/brand/car.svg",
-    "imageAlt": { "ro": "[PLACEHOLDER] Fotografia mașinii", "ru": "[PLACEHOLDER] Фото автомобиля" }
+    "imageAlt": {
+      "ro": "Mercedes-Benz GLS 450 4Matic, 2022",
+      "ru": "Mercedes-Benz GLS 450 4Matic, 2022"
+    }
   },
   {
-    "id": "placeholder-2",
-    "model": "[PLACEHOLDER] Marca Model",
+    "id": "bmw-g20-2021",
+    "model": "BMW Seria 3 (G20) plug-in hybrid",
     "year": 2021,
-    "origin": "korea",
-    "status": "delivered",
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 160000,
+    "engine": {
+      "ro": "2.0 plug-in hybrid, benzină",
+      "ru": "2.0 плагин-гибрид, бензин"
+    },
+    "priceEur": 20000,
     "image": "/brand/car.svg",
-    "imageAlt": { "ro": "[PLACEHOLDER] Fotografia mașinii", "ru": "[PLACEHOLDER] Фото автомобиля" }
+    "imageAlt": {
+      "ro": "BMW Seria 3 (G20) plug-in hybrid, 2021",
+      "ru": "BMW Seria 3 (G20) plug-in hybrid, 2021"
+    }
   },
   {
-    "id": "placeholder-3",
-    "model": "[PLACEHOLDER] Marca Model",
-    "year": 2023,
-    "origin": "europe",
-    "status": "available",
+    "id": "bmw-x7-2021",
+    "model": "BMW X7 xDrive",
+    "year": 2021,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 120000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 35000,
     "image": "/brand/car.svg",
-    "imageAlt": { "ro": "[PLACEHOLDER] Fotografia mașinii", "ru": "[PLACEHOLDER] Фото автомобиля" }
+    "imageAlt": {
+      "ro": "BMW X7 xDrive, 2021",
+      "ru": "BMW X7 xDrive, 2021"
+    }
+  },
+  {
+    "id": "bmw-x6-2020",
+    "model": "BMW X6 xDrive",
+    "year": 2020,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 99000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 45000,
+    "image": "/brand/car.svg",
+    "imageAlt": {
+      "ro": "BMW X6 xDrive, 2020",
+      "ru": "BMW X6 xDrive, 2020"
+    }
   }
 ]
