@@ -1,4 +1,5 @@
 import { Header } from "@/components/Header";
+import { Hero } from "@/components/Hero";
 import { SkipLink } from "@/components/SkipLink";
 import { getDictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/locale";
@@ -11,7 +12,8 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
       <SkipLink label={t.skipLink} />
       <Header locale={locale} t={t} />
       <main id="main" tabIndex={-1} className="outline-none">
-        {/* sections added in Tasks 10, 13, 16, 17 */}
+        <Hero t={t} />
+        {/* sections added in Tasks 13, 16, 17 */}
       </main>
     </>
   );
