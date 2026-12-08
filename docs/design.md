@@ -298,7 +298,7 @@ On mobile the header's red "Sună acum" is hidden (no room) and lives in the men
 - **De ce Auto VIT:** four short points as plain text in a 2×2 grid, no icons, no boxes. Red "Sună acum" under the heading on the left.
 - **Cerere:** the conversion block. Inputs are black wells inside the graphite panel (white text on black, field-line border); hints sit under the field so the two columns line up. Form on one graphite panel; next to it (desktop) or under it (mobile) the alternative for people who would rather talk: phone and three messenger buttons. The two halves answer the same question two ways.
 - **Întrebări:** native `<details>`, hairline between items, `+` in headlight turns into `×` when open.
-- **Contact:** three plain facts in columns, then the channel buttons. The map is a link, not an embedded iframe (faster, no cookies, no consent banner).
+- **Contact:** same 5/7 split as the other sections (changed in Phase 5 from the full-width wireframe, for one rhythm down the page): phone, hours and address as plain facts in two columns, then the channel buttons; "Sună acum" at the bottom of the left column. The map is a link, not an embedded iframe (faster, no cookies, no consent banner).
 - **Footer:** the single thin red rule (1 px, full container width) echoes the line under the wordmark. Logo, repeated links, contacts, ©, privacy link.
 
 Changes this requires against `docs/plan.md` code (applied when those tasks run):

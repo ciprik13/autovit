@@ -3054,24 +3054,37 @@ export function ContactButtons({
 - [ ] **Step 2: `Faq.tsx`** (native `<details>`: keyboard and screen-reader support built in, no JS)
 ```tsx
 import type { Dictionary } from "@/lib/i18n";
+import { SplitSection } from "./SplitSection";
 
+/** Native <details>: keyboard and screen-reader support built in, no JavaScript. */
 export function Faq({ t }: { t: Dictionary }) {
   return (
-    <section id="faq" aria-labelledby="faq-title" className="mx-auto max-w-3xl px-4 py-20">
-      <h2 id="faq-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">{t.faq.title}</h2>
-      <div className="mt-8 divide-y divide-steel border-y border-steel">
+    <SplitSection
+      id="faq"
+      title={t.faq.title}
+      action={
+        <a href="#cerere" className="btn btn-secondary glow">
+          {t.actions.quote}
+        </a>
+      }
+    >
+      <div className="border-y border-steel">
         {t.faq.items.map((item) => (
-          <details key={item.q} className="group py-4">
-            <summary className="cursor-pointer list-none font-heading text-lg font-semibold marker:hidden">
-              <span className="mr-3 inline-block text-headlight transition-transform group-open:rotate-45" aria-hidden="true">+</span>
-              {item.q}
+          <details key={item.q} className="group border-b border-steel last:border-b-0">
+            <summary className="glow flex cursor-pointer list-none items-start gap-4 rounded py-5 font-heading text-[1.1875rem] font-semibold leading-[1.3] marker:hidden lg:text-[1.375rem] [&::-webkit-details-marker]:hidden">
+              <span
+                aria-hidden="true"
+                className="mt-0.5 inline-block text-headlight transition-transform duration-200 ease-out group-open:rotate-45"
+              >
+                +
+              </span>
+              <span>{item.q}</span>
             </summary>
-            <p className="mt-3 max-w-[65ch] pl-7 text-silver">{item.a}</p>
+            <p className="max-w-[60ch] pb-6 pl-8 text-silver lg:text-lg lg:leading-[1.6]">{item.a}</p>
           </details>
         ))}
       </div>
-      <a href="#cerere" className="mt-8 inline-block font-semibold text-headlight underline underline-offset-4">{t.actions.quote}</a>
-    </section>
+    </SplitSection>
   );
 }
 ```
@@ -3080,40 +3093,63 @@ export function Faq({ t }: { t: Dictionary }) {
 import type { Dictionary } from "@/lib/i18n";
 import { CONTACT, contactLinks } from "@/lib/contact";
 import { ContactButtons } from "./ContactButtons";
+import { SplitSection } from "./SplitSection";
 
+/** Plain facts and every channel. The map is a link, not an embed: faster, and no cookies or consent banner. */
 export function Contact({ t }: { t: Dictionary }) {
   const l = contactLinks();
   return (
-    <section id="contact" aria-labelledby="contact-title" className="mx-auto max-w-6xl px-4 py-20">
-      <h2 id="contact-title" className="font-heading text-3xl font-bold text-silver-light md:text-4xl">{t.contact.title}</h2>
-      <dl className="mt-8 grid gap-8 md:grid-cols-3">
+    <SplitSection
+      id="contact"
+      title={t.contact.title}
+      action={
+        <a href={l.tel} className="btn btn-primary glow">
+          {t.actions.call}
+        </a>
+      }
+    >
+      <dl className="grid gap-8 sm:grid-cols-2">
         <div>
-          <dt className="text-sm text-silver">{t.contact.phone}</dt>
-          <dd className="mt-1 text-xl"><a href={l.tel} className="hover:text-headlight">{CONTACT.phoneDisplay}</a></dd>
-        </div>
-        <div>
-          <dt className="text-sm text-silver">{t.contact.address}</dt>
+          <dt className="text-sm leading-normal text-silver">{t.contact.phone}</dt>
           <dd className="mt-1">
-            <address className="not-italic">{t.contact.addressValue}</address>
-            <a href={l.map} target="_blank" rel="noopener noreferrer" className="text-headlight underline underline-offset-4">{t.contact.map}</a>
+            <a href={l.tel} className="glow rounded font-heading text-[1.375rem] font-semibold tabular-nums">
+              {CONTACT.phoneDisplay}
+            </a>
           </dd>
         </div>
         <div>
-          <dt className="text-sm text-silver">{t.contact.hours}</dt>
+          <dt className="text-sm leading-normal text-silver">{t.contact.hours}</dt>
           <dd className="mt-1">
-            <ul>{t.contact.hoursValue.map((h) => <li key={h}>{h}</li>)}</ul>
+            <ul role="list">
+              {t.contact.hoursValue.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-sm leading-normal text-silver">{t.contact.address}</dt>
+          <dd className="mt-1">
+            <address className="not-italic">{t.contact.addressValue}</address>
+            <a href={l.map} className="glow mt-1 inline-block rounded text-headlight underline underline-offset-4">
+              {t.contact.map}
+            </a>
           </dd>
         </div>
       </dl>
-      <div className="mt-10"><ContactButtons t={t} /></div>
-    </section>
+      <div className="mt-10">
+        <ContactButtons writeOn={t.contact.writeOn} channels={["viber", "whatsapp", "telegram", "tiktok"]} />
+      </div>
+    </SplitSection>
   );
 }
 ```
 - [ ] **Step 4: `Footer.tsx`**
 ```tsx
+import Link from "next/link";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/locale";
+import { CONTACT, contactLinks } from "@/lib/contact";
 import { ContactButtons } from "./ContactButtons";
 import { Logo } from "./Logo";
 
@@ -3121,24 +3157,40 @@ const SECTIONS = ["import", "how", "cars", "faq", "contact"] as const;
 
 export function Footer({ t, locale }: { t: Dictionary; locale: Locale }) {
   return (
-    <footer className="bg-black">
-      <div className="mx-auto max-w-6xl px-4 py-12">
-        <div className="h-px bg-signal-red" aria-hidden="true" />
-        <div className="mt-10 grid gap-10 md:grid-cols-3">
-          <Logo className="h-12 w-auto" />
-          <nav aria-label={t.nav.label}>
-            <ul className="space-y-2">
-              {SECTIONS.map((id) => (
-                <li key={id}><a href={`/${locale}/#${id}`} className="text-silver hover:text-headlight">{t.nav[id]}</a></li>
-              ))}
-            </ul>
-          </nav>
-          <ContactButtons t={t} compact />
+    <footer className="mx-auto max-w-[1200px] px-5 pb-10 md:px-8 xl:px-10">
+      {/* The page's one thin red line, echoing the line under the wordmark (design.md §2). */}
+      <div aria-hidden="true" className="h-px bg-signal-red" />
+      <div className="grid gap-10 pt-12 md:grid-cols-12 md:gap-6">
+        <div className="md:col-span-4">
+          <Logo className="h-14 w-auto" />
         </div>
-        <div className="mt-10 flex flex-wrap justify-between gap-4 text-sm text-silver">
-          <p>{t.footer.rights}</p>
-          <a href={`/${locale}/confidentialitate/`} className="hover:text-headlight">{t.footer.privacy}</a>
+        <nav aria-label={t.nav.label} className="md:col-span-4">
+          <ul role="list" className="space-y-1">
+            {SECTIONS.map((id) => (
+              <li key={id}>
+                <a href={`/${locale}/#${id}`} className="glow inline-block rounded py-1 text-silver transition-colors hover:text-white">
+                  {t.nav[id]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="md:col-span-4">
+          <a href={contactLinks().tel} className="glow inline-block rounded font-heading font-semibold tabular-nums">
+            <span className="sr-only">{t.actions.call}: </span>
+            {CONTACT.phoneDisplay}
+          </a>
+          <div className="mt-3">
+            <ContactButtons writeOn={t.contact.writeOn} channels={["viber", "whatsapp", "telegram", "tiktok"]} variant="links" />
+          </div>
+          <p className="mt-3 text-sm leading-normal text-silver">{t.contact.addressValue}</p>
         </div>
+      </div>
+      <div className="mt-12 flex flex-wrap justify-between gap-4 text-sm leading-normal text-silver">
+        <p>{t.footer.rights}</p>
+        <Link href={`/${locale}/confidentialitate/`} className="glow rounded transition-colors hover:text-white">
+          {t.footer.privacy}
+        </Link>
       </div>
     </footer>
   );
@@ -3146,11 +3198,18 @@ export function Footer({ t, locale }: { t: Dictionary; locale: Locale }) {
 ```
 - [ ] **Step 5: Privacy page** `src/app/[locale]/confidentialitate/page.tsx`
 ```tsx
+import type { Metadata } from "next";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { SkipLink } from "@/components/SkipLink";
 import { getDictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/locale";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
+  const { locale } = await params;
+  const t = getDictionary(locale);
+  return { title: `${t.privacy.title} — Auto VIT`, robots: { index: false } };
+}
 
 export default async function Privacy({ params }: { params: Promise<{ locale: Locale }> }) {
   const { locale } = await params;
@@ -3159,44 +3218,99 @@ export default async function Privacy({ params }: { params: Promise<{ locale: Lo
     <>
       <SkipLink label={t.skipLink} />
       <Header locale={locale} nav={t.nav} actions={t.actions} />
-      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-20">
-        <h1 className="font-heading text-3xl font-bold">{t.privacy.title}</h1>
-        <p className="mt-6 max-w-[65ch] text-silver">{t.privacy.body}</p>
+      <main id="main" tabIndex={-1} className="mx-auto max-w-[1200px] px-5 pb-20 pt-32 outline-none md:px-8 lg:pt-40 xl:px-10">
+        <h1 className="font-heading text-[2.125rem] font-semibold leading-[1.15] text-silver-light lg:text-[2.625rem]">
+          {t.privacy.title}
+        </h1>
+        <p className="mt-6 max-w-[65ch] text-silver lg:text-lg lg:leading-[1.6]">{t.privacy.body}</p>
       </main>
       <Footer t={t} locale={locale} />
     </>
   );
 }
 ```
-The header's in-page links (`#import`…) must work from this page too: in `Header.tsx` change `href={`#${id}`}` to `href={`/${locale}/#${id}`}`.
+The header's in-page links already use `/${locale}/#${id}`, so they work from this page too.
 - [ ] **Step 6:** In `page.tsx`, add `<Faq t={t} />` and `<Contact t={t} />` after `<RequestForm>`, and `<Footer t={t} locale={locale} />` after `</main>`.
 - [ ] **Step 7: Test** `tests/e2e/contact.spec.ts`
 ```ts
 import { expect, test } from "@playwright/test";
 
-test("contact section has every channel", async ({ page }) => {
+test("contact section has the phone, every messenger, TikTok, address, hours and map", async ({ page }) => {
   await page.goto("/ro/");
   const contact = page.locator("#contact");
+  await expect(contact.getByRole("heading", { level: 2, name: "Contact" })).toBeVisible();
+  await expect(contact.getByRole("link", { name: "+373 68 519 822" })).toHaveAttribute("href", "tel:+37368519822");
   await expect(contact.getByRole("link", { name: /Viber/ })).toHaveAttribute("href", "viber://chat?number=%2B37368519822");
   await expect(contact.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", "https://wa.me/37368519822");
   await expect(contact.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", "https://t.me/Turik_007");
   await expect(contact.getByRole("link", { name: "TikTok" })).toHaveAttribute("href", "https://www.tiktok.com/@autovit5");
   await expect(contact.getByText("str. Cucorilor 16/1, Chișinău")).toBeVisible();
+  await expect(contact.getByRole("link", { name: "Deschide pe hartă" })).toHaveAttribute(
+    "href",
+    "https://www.google.com/maps/search/?api=1&query=str.%20Cucorilor%2016%2F1%2C%20Chi%C8%99in%C4%83u",
+  );
+  for (const line of ["Lun–Vin 09:00–18:00", "Sâm 10:00–14:00", "Dum închis"]) {
+    await expect(contact.getByText(line)).toBeVisible();
+  }
+  await expect(contact.getByRole("link", { name: "Sună acum" })).toHaveAttribute("href", "tel:+37368519822");
 });
 
-test("FAQ opens with the keyboard", async ({ page }) => {
+test("FAQ: six questions that open and close with the keyboard", async ({ page }) => {
   await page.goto("/ro/");
+  const items = page.locator("#faq details");
+  await expect(items).toHaveCount(6);
   const first = page.locator("#faq summary").first();
   await first.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator("#faq details").first()).toHaveAttribute("open", "");
+  await expect(items.first()).toHaveAttribute("open", "");
+  await page.keyboard.press("Enter");
+  await expect(items.first()).not.toHaveAttribute("open", "");
+  await expect(page.locator("#faq").getByRole("link", { name: "Cere o ofertă" })).toHaveAttribute("href", "#cerere");
 });
 
-test("privacy page exists in both languages", async ({ page }) => {
+test("footer repeats the links and the contacts", async ({ page }) => {
+  await page.goto("/ro/");
+  const footer = page.getByRole("contentinfo");
+  for (const [name, id] of [
+    ["Import", "import"],
+    ["Cum lucrăm", "how"],
+    ["Mașini", "cars"],
+    ["Întrebări", "faq"],
+    ["Contact", "contact"],
+  ]) {
+    await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", `/ro/#${id}`);
+  }
+  await expect(footer.getByRole("link", { name: /\+373 68 519 822/ })).toHaveAttribute("href", "tel:+37368519822");
+  for (const app of ["Viber", "WhatsApp", "Telegram", "TikTok"]) {
+    await expect(footer.getByRole("link", { name: new RegExp(app) })).toHaveCount(1);
+  }
+  await expect(footer.getByText("© 2026 Auto VIT")).toBeVisible();
+  await expect(footer.getByRole("link", { name: "Politica de confidențialitate" })).toHaveAttribute(
+    "href",
+    "/ro/confidentialitate/",
+  );
+});
+
+test("every nav link points at a section that exists", async ({ page }) => {
+  await page.goto("/ro/");
+  const hrefs = await page.getByRole("banner").locator('a[href*="#"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+  for (const href of hrefs) {
+    const id = href.split("#")[1];
+    await expect(page.locator(`#${id}`), `${href} has no target`).toHaveCount(1);
+  }
+});
+
+test("privacy page exists in both languages and its header links go back to the sections", async ({ page }) => {
   for (const l of ["ro", "ru"]) {
     const res = await page.goto(`/${l}/confidentialitate/`);
     expect(res?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/confidentialitate/");
+  await page.getByRole("banner").getByRole("link", { name: "Întrebări" }).click();
+  await expect(page).toHaveURL(/\/ro\/#faq$/);
+  await expect(page.locator("#faq")).toBeInViewport();
 });
 ```
 - [ ] **Step 8: Verify** — `npm run lint && npm test && npm run build && npm run test:e2e` — Expected: all pass.
@@ -3560,13 +3674,20 @@ Paste the JSON-LD into https://validator.schema.org/ — Expected: AutoDealer, n
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+// A guard while the page grows: WCAG 2.1 A/AA rules that axe can check automatically.
 for (const path of ["/ro/", "/ru/", "/ro/confidentialitate/"]) {
-  test(`no axe violations on ${path}`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto(path);
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
-  });
+  for (const [width, height] of [
+    [360, 780],
+    [1440, 900],
+  ]) {
+    test(`no axe violations on ${path} @${width}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height });
+      await page.goto(path);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    });
+  }
 }
 ```
 - [ ] **Step 2: keyboard-only test** `tests/e2e/keyboard.spec.ts`

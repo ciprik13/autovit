@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 // A guard while the page grows: WCAG 2.1 A/AA rules that axe can check automatically.
-for (const path of ["/ro/", "/ru/"]) {
+for (const path of ["/ro/", "/ru/", "/ro/confidentialitate/"]) {
   for (const [width, height] of [
     [360, 780],
     [1440, 900],

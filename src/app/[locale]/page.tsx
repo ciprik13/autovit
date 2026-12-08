@@ -1,4 +1,7 @@
 import { Cars } from "@/components/Cars";
+import { Contact } from "@/components/Contact";
+import { Faq } from "@/components/Faq";
+import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { Hero } from "@/components/Hero";
 import { HowItWorks } from "@/components/HowItWorks";
@@ -23,8 +26,10 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
         <Cars t={t} locale={locale} />
         <WhyUs t={t} />
         <RequestSection t={t} locale={locale} />
-        {/* sections added in Task 17 */}
+        <Faq t={t} />
+        <Contact t={t} />
       </main>
+      <Footer t={t} locale={locale} />
     </>
   );
 }
