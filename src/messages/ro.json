@@ -1,0 +1,119 @@
+{
+  "meta": {
+    "title": "Auto VIT — import auto la comandă din SUA, Europa, Coreea de Sud și China",
+    "description": "Aducem în Moldova mașina pe care o vrei, din SUA, Europa, Coreea de Sud sau China. Ne ocupăm de cumpărare, transport, vămuire și înmatriculare."
+  },
+  "skipLink": "Sari la conținut",
+  "nav": {
+    "label": "Navigare principală",
+    "import": "Import",
+    "how": "Cum lucrăm",
+    "cars": "Mașini",
+    "faq": "Întrebări",
+    "contact": "Contact",
+    "openMenu": "Deschide meniul",
+    "closeMenu": "Închide meniul",
+    "language": "Limba site-ului"
+  },
+  "actions": {
+    "call": "Sună acum",
+    "quote": "Cere o ofertă",
+    "send": "Trimite cererea",
+    "sending": "Se trimite…"
+  },
+  "hero": {
+    "title": "Mașina pe care o vrei, adusă din străinătate",
+    "lead": "Găsim, cumpărăm și aducem mașina din SUA, Europa, Coreea de Sud sau China. Tu primești cheile în Moldova.",
+    "videoLabel": "Logo Auto VIT cu farurile aprinzându-se"
+  },
+  "import": {
+    "title": "De unde aducem",
+    "countries": [
+      { "id": "usa", "name": "SUA", "text": "[PLACEHOLDER] Licitații și dealeri; modele populare." },
+      { "id": "europe", "name": "Europa", "text": "[PLACEHOLDER] Dealeri și licitații; modele populare." },
+      { "id": "korea", "name": "Coreea de Sud", "text": "[PLACEHOLDER] Dealeri și licitații; modele populare." },
+      { "id": "china", "name": "China", "text": "[PLACEHOLDER] Dealeri; modele populare." }
+    ]
+  },
+  "how": {
+    "title": "Cum lucrăm",
+    "steps": [
+      { "title": "Cererea și bugetul", "text": "Ne spui ce mașină vrei și cât vrei să cheltui.", "time": "[PLACEHOLDER] termen" },
+      { "title": "Căutare și selecție", "text": "Căutăm variante potrivite și ți le arătăm înainte de cumpărare.", "time": "[PLACEHOLDER] termen" },
+      { "title": "Cumpărare sau licitație", "text": "Cumpărăm mașina aleasă de la dealer sau la licitație.", "time": "[PLACEHOLDER] termen" },
+      { "title": "Transport", "text": "Organizăm transportul până în Moldova.", "time": "[PLACEHOLDER] termen" },
+      { "title": "Vămuire", "text": "Ne ocupăm de actele vamale și de plata taxelor.", "time": "[PLACEHOLDER] termen" },
+      { "title": "Predare în Moldova", "text": "Primești mașina și actele, gata de înmatriculare.", "time": "[PLACEHOLDER] termen" }
+    ]
+  },
+  "cars": {
+    "title": "Mașini aduse și disponibile",
+    "priceOnRequest": "Preț la cerere",
+    "year": "An",
+    "origin": "Origine",
+    "status": { "available": "Disponibilă acum", "delivered": "Adusă pentru client" },
+    "askAbout": "Întreabă de această mașină"
+  },
+  "countryNames": { "usa": "SUA", "europe": "Europa", "korea": "Coreea de Sud", "china": "China", "any": "Oricare" },
+  "why": {
+    "title": "De ce Auto VIT",
+    "points": [
+      { "title": "[PLACEHOLDER] Costuri transparente", "text": "[PLACEHOLDER] Vezi fiecare cost înainte de cumpărare." },
+      { "title": "[PLACEHOLDER] Vămuire și înmatriculare", "text": "[PLACEHOLDER] Ne ocupăm de acte până la numere." },
+      { "title": "[PLACEHOLDER] O singură persoană de contact", "text": "[PLACEHOLDER] Vorbești direct cu Vitalie, de la cerere la predare." },
+      { "title": "[PLACEHOLDER] Patru piețe", "text": "[PLACEHOLDER] Alegem piața unde mașina ta e mai avantajoasă." }
+    ]
+  },
+  "form": {
+    "title": "Trimite o cerere",
+    "lead": "Completează formularul și te sunăm înapoi în orele de lucru.",
+    "fields": {
+      "name": "Nume",
+      "phone": "Telefon",
+      "car": "Marca și modelul dorit",
+      "budget": "Buget",
+      "country": "Țara de origine (opțional)",
+      "message": "Mesaj (opțional)"
+    },
+    "hints": { "phone": "De exemplu: +373 68 519 822", "budget": "De exemplu: 15 000 €" },
+    "errors": {
+      "required": "Completează acest câmp.",
+      "tooShort": "Textul este prea scurt.",
+      "tooLong": "Textul este prea lung.",
+      "invalidPhone": "Scrie un număr de telefon valid, de exemplu +373 68 519 822.",
+      "invalidCountry": "Alege o țară din listă."
+    },
+    "errorSummary": "Verifică câmpurile marcate.",
+    "success": "Cererea a fost trimisă. Te contactăm în curând.",
+    "failure": "Cererea nu a fost trimisă. Încearcă din nou sau sună la +373 68 519 822."
+  },
+  "faq": {
+    "title": "Întrebări frecvente",
+    "items": [
+      { "q": "Cât costă importul unei mașini?", "a": "[PLACEHOLDER]" },
+      { "q": "Cât durează până primesc mașina?", "a": "[PLACEHOLDER]" },
+      { "q": "Ce documente sunt necesare?", "a": "[PLACEHOLDER]" },
+      { "q": "Cum se face plata?", "a": "[PLACEHOLDER]" },
+      { "q": "Mașina are garanție?", "a": "[PLACEHOLDER]" },
+      { "q": "Ce se întâmplă dacă mașina ajunge avariată?", "a": "[PLACEHOLDER]" }
+    ]
+  },
+  "contact": {
+    "title": "Contact",
+    "phone": "Telefon",
+    "address": "Adresa",
+    "addressValue": "str. Cucorilor 16/1, Chișinău",
+    "hours": "Program",
+    "hoursValue": ["Lun–Vin 09:00–18:00", "Sâm 10:00–14:00", "Dum închis"],
+    "map": "Deschide pe hartă",
+    "writeOn": "Scrie-ne pe"
+  },
+  "footer": {
+    "rights": "© 2026 Auto VIT",
+    "privacy": "Politica de confidențialitate"
+  },
+  "privacy": {
+    "title": "Politica de confidențialitate",
+    "body": "[PLACEHOLDER] Textul politicii de confidențialitate: ce date colectează formularul (nume, telefon, mașina dorită, buget, mesaj), în ce scop și cât timp le păstrăm."
+  }
+}
