@@ -83,7 +83,7 @@ autovit/
 - Left columns filled: dotted canvas globe (De unde aducem), scroll-synced step tracker (Cum lucrăm), "Ai altă întrebare?" field that opens WhatsApp/Viber prefilled (FAQ), phone + hours + address on the left with a Google Maps embed on the right (Contact).
 - Sticky sections carry their action inside the sticky column on desktop.
 - Form: no server (see Global Constraints). Deploy target: free `*.pages.dev` address, repo `ciprik13/autovit`, Cloudflare Git integration.
-- Cars: a weekly scheduled Claude task reads @autovit5 on TikTok and opens a pull request with new car cards for review.
+- Cars: a weekly scheduled job reads @autovit5 on TikTok and opens a pull request with new car cards for review.
 ---
 
 # PHASE 1: Setup
