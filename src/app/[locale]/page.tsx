@@ -25,7 +25,7 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
         <HowItWorks t={t} />
         <Cars t={t} locale={locale} />
         <WhyUs t={t} />
-        <RequestSection t={t} locale={locale} />
+        <RequestSection t={t} />
         <Faq t={t} />
         <Contact t={t} locale={locale} />
       </main>

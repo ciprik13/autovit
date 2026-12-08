@@ -41,8 +41,6 @@ yarn-error.log*
 next-env.d.ts
 
 # local secrets and outputs
-.dev.vars
-.wrangler/
 /test-results/
 /playwright-report/
 

@@ -1,84 +1,47 @@
 "use client";
-import Link from "next/link";
 import { useRef, useState } from "react";
 import type { Dictionary } from "@/lib/i18n";
-import type { Locale } from "@/lib/locale";
-import { validateRequest, type RequestErrors, type RequestInput } from "@/lib/validate-request";
+import { prefilledLinks } from "@/lib/contact";
+import { composeRequest, LIMITS, validateRequest, type RequestErrors, type RequestInput } from "@/lib/validate-request";
 
-type Status = "idle" | "sending" | "success" | "failure";
-type Field = Exclude<keyof RequestInput, "website">;
+type Field = keyof RequestInput;
+type App = "whatsapp" | "viber";
 
-const FIELD_ORDER: Field[] = ["name", "phone", "car", "budget", "country", "message"];
+const FIELD_ORDER: Field[] = ["name", "car", "budget", "country", "message"];
 const COUNTRIES = ["usa", "europe", "korea", "china", "any"] as const;
-// Same limits as validateRequest, so nobody can type past them.
-const MAX_LENGTH = { name: 60, phone: 30, car: 80, budget: 40 } as const;
-// Spam trap field name: deliberately unlike anything browsers or password managers autofill.
-const TRAP_NAME = "fax_number_2";
+const APP_NAME: Record<App, string> = { whatsapp: "WhatsApp", viber: "Viber" };
 
 const inputClass =
   "glow mt-2 block w-full rounded-md border border-field-line bg-black px-3 py-3 text-white placeholder:text-silver aria-[invalid=true]:border-signal-red";
 
-/** Gets only the texts it needs: a client component's props are serialized into every page. */
-export function RequestForm({
-  form,
-  actions,
-  privacyLabel,
-  countryNames,
-  locale,
-}: {
-  form: Dictionary["form"];
-  actions: Pick<Dictionary["actions"], "send" | "sending">;
-  privacyLabel: string;
-  countryNames: Dictionary["countryNames"];
-  locale: Locale;
-}) {
+/**
+ * No server: the two submit buttons check the fields, then open WhatsApp or Viber with the request
+ * already written to Auto VIT. The visitor presses Send in the app, from their own account.
+ * Gets only the texts it needs: a client component's props are serialized into every page.
+ */
+export function RequestForm({ form, countryNames }: { form: Dictionary["form"]; countryNames: Dictionary["countryNames"] }) {
   const [errors, setErrors] = useState<RequestErrors>({});
-  const [status, setStatus] = useState<Status>("idle");
+  const [opened, setOpened] = useState<App | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
-  function showErrors(next: RequestErrors) {
-    setErrors(next);
-    const first = FIELD_ORDER.find((k) => next[k]);
-    if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
-  }
-
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (status === "sending") return; // the button stays enabled (keeps focus), so guard double sends here
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const app: App = submitter?.value === "viber" ? "viber" : "whatsapp";
     const fd = new FormData(e.currentTarget);
-    const input = {
-      ...Object.fromEntries(FIELD_ORDER.map((k) => [k, String(fd.get(k) ?? "")])),
-      website: String(fd.get(TRAP_NAME) ?? ""),
-    } as RequestInput;
-
+    const input = Object.fromEntries(FIELD_ORDER.map((k) => [k, String(fd.get(k) ?? "")])) as RequestInput;
     const result = validateRequest(input);
-    if (!result.ok && !result.spam) {
-      setStatus("idle");
-      showErrors(result.errors);
+    if (!result.ok) {
+      setOpened(null);
+      setErrors(result.errors);
+      const first = FIELD_ORDER.find((k) => result.errors[k]);
+      if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       return;
     }
     setErrors({});
-    setStatus("sending");
-    try {
-      const res = await fetch("/api/request", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...input, locale }),
-      });
-      if (res.status === 400) {
-        // The server uses the same rules; if it still disagrees, show its field errors.
-        const body = (await res.json().catch(() => ({}))) as { errors?: RequestErrors };
-        if (body.errors && Object.keys(body.errors).length) {
-          setStatus("idle");
-          showErrors(body.errors);
-          return;
-        }
-      }
-      setStatus(res.ok ? "success" : "failure");
-      if (res.ok) formRef.current?.reset();
-    } catch {
-      setStatus("failure");
-    }
+    setOpened(app);
+    // same tab: on phones this hands over to the app; window.open (not location) so tests can watch it
+    window.open(prefilledLinks(composeRequest(result.data, form.msg, countryNames))[app], "_self");
   }
 
   // Error and hint ids are wired to the field with aria-describedby, so they are read with it.
@@ -95,10 +58,7 @@ export function RequestForm({
       </p>
     );
 
-  const text = (
-    key: "name" | "phone" | "car" | "budget",
-    opts: { type?: string; autoComplete?: string; hint?: string; inputMode?: "tel" } = {},
-  ) => (
+  const text = (key: "name" | "car" | "budget", opts: { autoComplete?: string; hint?: string } = {}) => (
     <div>
       <label htmlFor={key} className="block font-medium">
         {form.fields[key]}
@@ -106,10 +66,9 @@ export function RequestForm({
       <input
         id={key}
         name={key}
-        type={opts.type ?? "text"}
-        inputMode={opts.inputMode}
+        type="text"
         autoComplete={opts.autoComplete}
-        maxLength={MAX_LENGTH[key]}
+        maxLength={LIMITS[key]}
         aria-required="true"
         aria-invalid={errors[key] ? true : undefined}
         aria-describedby={describe(key, opts.hint)}
@@ -126,13 +85,12 @@ export function RequestForm({
   );
 
   return (
-    <form ref={formRef} noValidate onSubmit={onSubmit} className="relative grid gap-6 rounded-xl bg-graphite p-5 md:grid-cols-2 lg:p-8">
+    <form ref={formRef} noValidate onSubmit={onSubmit} className="grid gap-6 rounded-xl bg-graphite p-5 md:grid-cols-2 lg:p-8">
       {text("name", { autoComplete: "name" })}
-      {text("phone", { type: "tel", inputMode: "tel", autoComplete: "tel", hint: form.hints.phone })}
       {text("car")}
       {text("budget", { hint: form.hints.budget })}
 
-      <div className="md:col-span-2">
+      <div>
         <label htmlFor="country" className="block font-medium">
           {form.fields.country}
         </label>
@@ -142,7 +100,7 @@ export function RequestForm({
           defaultValue=""
           aria-invalid={errors.country ? true : undefined}
           aria-describedby={describe("country")}
-          className={`${inputClass} md:max-w-[calc(50%-0.75rem)]`}
+          className={inputClass}
         >
           <option value="">{form.countryEmpty}</option>
           {COUNTRIES.map((c) => (
@@ -162,7 +120,7 @@ export function RequestForm({
           id="message"
           name="message"
           rows={4}
-          maxLength={1000}
+          maxLength={LIMITS.message}
           aria-invalid={errors.message ? true : undefined}
           aria-describedby={describe("message")}
           className={inputClass}
@@ -170,31 +128,22 @@ export function RequestForm({
         {error("message")}
       </div>
 
-      {/* Spam trap: invisible, out of the Tab order and hidden from screen readers. Bots fill it; people never see it. */}
-      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label htmlFor={TRAP_NAME}>Fax</label>
-        <input id={TRAP_NAME} name={TRAP_NAME} tabIndex={-1} autoComplete="off" />
-      </div>
-
       <div className="md:col-span-2">
-        {/* aria-disabled instead of disabled: a disabled button drops keyboard focus to the page body. */}
-        <button
-          type="submit"
-          aria-disabled={status === "sending" ? true : undefined}
-          className="btn btn-primary glow w-full aria-disabled:cursor-wait aria-disabled:opacity-60 md:w-auto"
-        >
-          {status === "sending" ? actions.sending : actions.send}
-        </button>
-        <p className="mt-3 text-sm leading-normal text-silver">
-          {form.consent}{" "}
-          <Link href={`/${locale}/confidentialitate/`} className="glow rounded text-headlight underline underline-offset-4">
-            {privacyLabel}
-          </Link>
-          .
-        </p>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button type="submit" name="via" value="whatsapp" className="btn btn-primary glow">
+            {form.sendVia} WhatsApp
+          </button>
+          <button type="submit" name="via" value="viber" className="btn btn-secondary glow">
+            {form.sendVia} Viber
+          </button>
+        </div>
         <p role="status" className="mt-4 min-h-6 leading-normal">
-          {status === "success" && form.success}
-          {status === "failure" && form.failure}
+          {opened && (
+            <>
+              {form.opened.replace("{app}", APP_NAME[opened])}{" "}
+              <span className="text-silver">{form.openedHelp}</span>
+            </>
+          )}
         </p>
       </div>
     </form>

@@ -18,9 +18,7 @@
   },
   "actions": {
     "call": "Sună acum",
-    "quote": "Cere o ofertă",
-    "send": "Trimite cererea",
-    "sending": "Se trimite…"
+    "quote": "Cere o ofertă"
   },
   "hero": {
     "title": "Mașina pe care o vrei, adusă din străinătate",
@@ -140,33 +138,37 @@
   },
   "form": {
     "title": "Trimite o cerere",
-    "lead": "Completează formularul și te sunăm înapoi în orele de lucru.",
+    "lead": "Completează câteva rânduri și trimite-le pe WhatsApp sau Viber: mesajul se deschide gata scris, tu doar apeși Trimite.",
     "altTitle": "Preferi să vorbești?",
     "altText": "Sună sau scrie-ne direct, răspundem în orele de lucru.",
     "fields": {
       "name": "Nume",
-      "phone": "Telefon",
       "car": "Marca și modelul dorit",
       "budget": "Buget",
       "country": "Țara de origine (opțional)",
       "message": "Mesaj (opțional)"
     },
     "hints": {
-      "phone": "De exemplu: +373 68 519 822",
       "budget": "De exemplu: 15 000 €"
     },
     "errors": {
       "required": "Completează acest câmp.",
       "tooShort": "Textul este prea scurt.",
       "tooLong": "Textul este prea lung.",
-      "invalidPhone": "Scrie un număr de telefon valid, de exemplu +373 68 519 822.",
       "invalidCountry": "Alege o țară din listă."
     },
-    "success": "Cererea a fost trimisă. Te contactăm în curând.",
-    "failure": "Cererea nu a fost trimisă. Încearcă din nou sau sună la +373 68 519 822.",
     "countryEmpty": "Alege țara",
-    "consent": "Trimițând cererea, ești de acord cu",
-    "consentLink": "politica de confidențialitate"
+    "sendVia": "Trimite pe",
+    "opened": "Am deschis {app} cu cererea ta. Apasă Trimite acolo.",
+    "openedHelp": "Nu s-a deschis aplicația? Sună la +373 68 519 822.",
+    "msg": {
+      "intro": "Bună ziua! Cerere de pe site-ul Auto VIT:",
+      "name": "Nume",
+      "car": "Mașina",
+      "budget": "Buget",
+      "country": "Țara",
+      "message": "Mesaj"
+    }
   },
   "faq": {
     "title": "Întrebări frecvente",

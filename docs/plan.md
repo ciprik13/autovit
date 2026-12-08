@@ -2,11 +2,11 @@
 
 > **For whoever executes this:** Use `subagent-driven-development` (recommended, if subagents are available) or `executing-plans` to implement task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Stop at every "CHECKPOINT" and wait for the owner's "OK" before continuing.** Explain each step in one or two sentences before running it.
 
-**Goal:** A one-page, two-language (RO/RU) landing site for Auto VIT that turns visitors into car-import requests (call, Viber, WhatsApp, Telegram, or a form delivered to Telegram).
+**Goal:** A one-page, two-language (RO/RU) landing site for Auto VIT that turns visitors into car-import requests (call, Viber, WhatsApp, Telegram, or a form that opens WhatsApp/Viber with the request written).
 
-**Architecture:** Next.js App Router with `output: "export"` produces static HTML for `/ro/` and `/ru/`. All copy lives in `src/messages/{ro,ru}.json`, car cards in `content/cars.json`. The only server code is one Cloudflare Pages Function (`functions/api/request.ts`) that validates the form and forwards it to a Telegram bot. Pure logic (validation, links, locale, SEO data, contrast) lives in `src/lib/` and is unit-tested with Vitest; behaviour in the browser is tested with Playwright.
+**Architecture:** Next.js App Router with `output: "export"` produces static HTML for `/ro/` and `/ru/`. All copy lives in `src/messages/{ro,ru}.json`, car cards in `content/cars.json`. There is no server code: the form validates in the browser and opens WhatsApp or Viber with the request prefilled (changed 2026-12-08, see below). Pure logic (validation, links, locale, SEO data, contrast) lives in `src/lib/` and is unit-tested with Vitest; behaviour in the browser is tested with Playwright.
 
-**Tech Stack:** Next.js 15, Fontsource (self-hosted fonts), React 19, TypeScript, Tailwind CSS 4, Vitest, Playwright + axe-core, Lighthouse CLI, ffmpeg, Cloudflare Pages + Pages Functions (wrangler).
+**Tech Stack:** Next.js 15, Fontsource (self-hosted fonts), React 19, TypeScript, Tailwind CSS 4, Vitest, Playwright + axe-core, Lighthouse CLI, ffmpeg, Cloudflare Pages (static).
 
 **Spec:** the owner's brief ("Prompt: Build the Auto VIT landing page") + the brainstorming answers below. Visual details come from `docs/design.md` (written in Phase 2); where `docs/design.md` and this plan disagree on looks, `docs/design.md` wins; on behaviour, this plan wins.
 
@@ -22,7 +22,7 @@
 - Contrast rule (found during planning, approved by the owner): steel `#59636B` fails AA as text (3.42:1 on black, 1.65:1 on graphite). Steel = decorative borders on black only. Secondary text = silver `#C6CBCF`. Form-field borders on graphite use an added token `field-line` `#8A949C` (3.27:1, passes the 3:1 non-text rule).
 - Red: thin rules + the single primary button style only.
 - Content not yet supplied is marked with the literal text `[PLACEHOLDER]` inside the JSON files: country lines, step timelines, "Why Auto VIT" points, FAQ answers, car cards. No invented reviews, ratings, statistics or stock photos.
-- Form delivery: Cloudflare Pages Function → Telegram Bot API. Secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. Never committed.
+- Form delivery (changed 2026-12-08 by the owner: "only Vitalie's contact"): no backend. The form opens WhatsApp or Viber to +373 68 519 822 with the request prefilled; the visitor sends it. The phone field was dropped (the app shows the sender). Task 15 (Pages Function + Telegram bot) and its files were removed; its text below is kept as history.
 - Routes: `/ro/` (default, `/` redirects there) and `/ru/`, plus `/ro/confidentialitate/` and `/ru/confidentialitate/`.
 - Breakpoints tested: 360, 768, 1024, 1440 px.
 - Motion: one orchestrated moment (hero headlights). No per-section fade-ins. `prefers-reduced-motion` → poster only, no video.
@@ -78,6 +78,12 @@ autovit/
 | `cars.ts` | `Car`, `parseCars(data)` |
 | `seo.ts` | `SITE_URL`, `localBusinessJsonLd()`, `alternates(locale, path)` |
 
+
+## Changes after phase 6 (owner review, 2026-12-08)
+- Left columns filled: dotted canvas globe (De unde aducem), scroll-synced step tracker (Cum lucrăm), "Ai altă întrebare?" field that opens WhatsApp/Viber prefilled (FAQ), phone + hours + address on the left with a Google Maps embed on the right (Contact).
+- Sticky sections carry their action inside the sticky column on desktop.
+- Form: no server (see Global Constraints). Deploy target: free `*.pages.dev` address, repo `ciprik13/autovit`, Cloudflare Git integration.
+- Cars: a weekly scheduled Claude task reads @autovit5 on TikTok and opens a pull request with new car cards for review.
 ---
 
 # PHASE 1: Setup
