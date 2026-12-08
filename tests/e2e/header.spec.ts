@@ -1,4 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+// Until the sections below the hero exist, give the page something to scroll.
+async function scrollDown(page: Page) {
+  await page.evaluate(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "2000px";
+    document.querySelector("main")?.append(spacer);
+    window.scrollTo(0, 400);
+  });
+}
 
 test("skip link is the first Tab stop and jumps to main", async ({ page }) => {
   await page.goto("/ro/");
@@ -7,6 +17,9 @@ test("skip link is the first Tab stop and jumps to main", async ({ page }) => {
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#main$/);
+  await expect(page.locator("main")).toBeFocused();
+  // the skip target must not draw a focus ring around the whole page
+  await expect(page.locator("main")).toHaveCSS("outline-style", "none");
 });
 
 test("mobile menu opens, closes with Escape and returns focus", async ({ page }) => {
@@ -33,7 +46,7 @@ test("a menu link closes the menu", async ({ page }) => {
 test("language switch goes to /ru/", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/ro/");
-  await page.getByRole("link", { name: "RU" }).click();
+  await page.getByRole("link", { name: "Русский" }).click();
   await expect(page).toHaveURL(/\/ru\/$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
 });
@@ -52,7 +65,7 @@ test("header turns solid on scroll", async ({ page }) => {
   await page.goto("/ro/");
   const header = page.getByRole("banner");
   await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await page.mouse.wheel(0, 400);
+  await scrollDown(page);
   await expect(header).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
@@ -61,6 +74,21 @@ test("on mobile the header logo appears only once the header is solid", async ({
   await page.goto("/ro/");
   const logo = page.getByRole("banner").getByRole("img", { name: "Auto VIT" });
   await expect(logo).toBeHidden();
-  await page.mouse.wheel(0, 400);
+  await scrollDown(page);
   await expect(logo).toBeVisible();
+});
+
+test("buttons show one focus ring (the glow), not the outline as well", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  const call = page.getByRole("banner").getByRole("link", { name: "Sună acum" });
+  await call.focus();
+  await expect(call).toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+  await expect(call).toHaveCSS("box-shadow", /169, 212, 255/);
+});
+
+test("page has a title and the language links have names", async ({ page }) => {
+  await page.goto("/ro/");
+  await expect(page).toHaveTitle(/Auto VIT/);
+  await expect(page.getByRole("link", { name: "Русский" })).toHaveAttribute("href", "/ru/");
 });

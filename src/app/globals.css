@@ -56,10 +56,13 @@ html {
   }
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-headlight);
-  outline-offset: 3px;
-  border-radius: 2px;
+/* In the base layer so component styles (.glow) and utilities (outline-none) can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-headlight);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
 }
 
 .text-metal {
@@ -101,12 +104,19 @@ html {
 
   /* Light, not fill: an ice-blue ring and soft glow on hover and keyboard focus.
      The transparent outline keeps focus visible in Windows high-contrast mode, where box-shadow is removed. */
-  .glow:hover,
   .glow:focus-visible {
     box-shadow:
       0 0 0 1px var(--color-headlight),
       0 0 24px rgb(169 212 255 / 0.35);
     outline: 2px solid transparent;
+  }
+  /* Only on devices with a real pointer: on touch screens :hover sticks after a tap. */
+  @media (hover: hover) {
+    .glow:hover {
+      box-shadow:
+        0 0 0 1px var(--color-headlight),
+        0 0 24px rgb(169 212 255 / 0.35);
+    }
   }
 }
 
@@ -130,9 +140,6 @@ html {
   background-size: 34% 20%, 34% 20%, 100% 55%;
   background-position: 36.2% 47.4%, 63.6% 47.4%, 50% 45.3%;
   background-repeat: no-repeat;
-}
-.hero-glow[data-state="waiting"] {
-  opacity: 0;
 }
 .hero-glow[data-state="playing"] {
   /* keyed to the measured video: flashes at 1.0 s and 1.6 s, on for good from 2.4 s */

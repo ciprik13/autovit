@@ -4,9 +4,11 @@ test("plays the video and syncs the glow when motion is allowed", async ({ page 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/ro/");
   await expect(page.getByTestId("hero-video")).toBeAttached();
-  await expect(page.getByTestId("hero-glow")).toHaveAttribute("data-state", "playing");
-  // the glow animation ends fully lit, like the poster
-  await expect(page.getByTestId("hero-glow")).toHaveCSS("opacity", "1", { timeout: 6000 });
+  const glow = page.getByTestId("hero-glow");
+  await expect(glow).toHaveAttribute("data-state", "playing");
+  // wait for the flicker animation to finish, then it must rest fully lit, like the poster
+  await glow.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await expect(glow).toHaveCSS("opacity", "1");
 });
 
 test("shows only the poster, with the glow on, with reduced motion", async ({ page }) => {

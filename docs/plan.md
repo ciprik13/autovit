@@ -404,10 +404,13 @@ html {
   }
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-headlight);
-  outline-offset: 3px;
-  border-radius: 2px;
+/* In the base layer so component styles (.glow) and utilities (outline-none) can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-headlight);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
 }
 
 .text-metal {
@@ -913,7 +916,7 @@ export function switchLocaleHref(pathname: string, target: Locale): string {
   }
 }
 ```
-`cp src/messages/ro.json src/messages/ru.json` (translated in Task 17).
+`cp src/messages/ro.json src/messages/ru.json` (translated in Task 18).
 - [ ] **Step 2: Failing test** `tests/unit/i18n.test.ts`
 ```ts
 import { describe, expect, it } from "vitest";
@@ -964,12 +967,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 ```
 `src/app/[locale]/layout.tsx`:
 ```tsx
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import "@fontsource-variable/montserrat";
 import "@fontsource-variable/inter";
-import { isLocale, locales } from "@/lib/locale";
+import { getDictionary } from "@/lib/i18n";
+import { isLocale, locales, type Locale } from "@/lib/locale";
 
 export const dynamicParams = false;
+
+// Title and description per language (Task 19 adds hreflang, Open Graph and JSON-LD).
+export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
+  const { locale } = await params;
+  const t = getDictionary(locale);
+  return { title: t.meta.title, description: t.meta.description };
+}
 
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
@@ -1008,14 +1020,19 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
 ```
 `src/app/not-found.tsx`:
 ```tsx
+import Link from "next/link";
+import "@fontsource-variable/inter";
 import "./globals.css";
 
 export default function NotFound() {
   return (
     <html lang="ro">
-      <body className="grid min-h-screen place-items-center bg-black text-white">
+      <body className="grid min-h-screen place-items-center bg-black font-body text-white">
         <p>
-          Pagina nu există. <a className="text-headlight underline" href="/ro/">Înapoi la Auto VIT</a>
+          Pagina nu există.{" "}
+          <Link className="text-headlight underline" href="/ro/">
+            Înapoi la Auto VIT
+          </Link>
         </p>
       </body>
     </html>
@@ -1129,12 +1146,19 @@ export function contactLinks(): ContactLinks {
 
   /* Light, not fill: an ice-blue ring and soft glow on hover and keyboard focus.
      The transparent outline keeps focus visible in Windows high-contrast mode, where box-shadow is removed. */
-  .glow:hover,
   .glow:focus-visible {
     box-shadow:
       0 0 0 1px var(--color-headlight),
       0 0 24px rgb(169 212 255 / 0.35);
     outline: 2px solid transparent;
+  }
+  /* Only on devices with a real pointer: on touch screens :hover sticks after a tap. */
+  @media (hover: hover) {
+    .glow:hover {
+      box-shadow:
+        0 0 0 1px var(--color-headlight),
+        0 0 24px rgb(169 212 255 / 0.35);
+    }
   }
 }
 ```
@@ -1167,6 +1191,9 @@ export function Logo({ className = "", label = "Auto VIT" }: { className?: strin
 import { usePathname } from "next/navigation";
 import { locales, switchLocaleHref, type Locale } from "@/lib/locale";
 
+// Each language named in itself, so a screen reader announces "Русский", not "R U".
+const NAMES: Record<Locale, string> = { ro: "Română", ru: "Русский" };
+
 export function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
   const pathname = usePathname() ?? `/${locale}/`;
   return (
@@ -1179,14 +1206,18 @@ export function LanguageSwitch({ locale, label }: { locale: Locale; label: strin
             </span>
           )}
           {l === locale ? (
-            <span aria-current="true" className="px-2 py-2 text-white">
-              {l.toUpperCase()}
+            <span className="px-2 py-2 text-white">
+              <span aria-hidden="true">{l.toUpperCase()}</span>
+              <span className="sr-only" lang={l}>
+                {NAMES[l]}
+              </span>
             </span>
           ) : (
             <a
               href={switchLocaleHref(pathname, l)}
               hrefLang={l}
               lang={l}
+              aria-label={NAMES[l]}
               className="glow rounded px-2 py-2 text-silver transition-colors hover:text-white"
             >
               {l.toUpperCase()}
@@ -1210,7 +1241,16 @@ import { Logo } from "./Logo";
 
 const SECTIONS = ["import", "how", "cars", "faq", "contact"] as const;
 
-export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
+/** Gets only the texts it needs: a client component's props are serialized into every page. */
+export function Header({
+  locale,
+  nav,
+  actions,
+}: {
+  locale: Locale;
+  nav: Dictionary["nav"];
+  actions: Dictionary["actions"];
+}) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -1240,7 +1280,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
     SECTIONS.map((id) => (
       <li key={id}>
         <a href={`/${locale}/#${id}`} onClick={() => setOpen(false)} className={className}>
-          {t.nav[id]}
+          {nav[id]}
         </a>
       </li>
     ));
@@ -1260,16 +1300,16 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
           <Logo className="h-10 w-auto lg:h-[52px]" />
         </a>
 
-        <nav aria-label={t.nav.label} className="hidden lg:block">
+        <nav aria-label={nav.label} className="hidden lg:block">
           <ul className="flex gap-1 text-[0.9375rem]">
             {navItems("glow block rounded px-3 py-2 text-silver transition-colors hover:text-white")}
           </ul>
         </nav>
 
         <div className="flex items-center gap-2 lg:gap-4">
-          <LanguageSwitch locale={locale} label={t.nav.language} />
+          <LanguageSwitch locale={locale} label={nav.language} />
           <a href={links.tel} className="btn btn-sm btn-primary glow hidden lg:inline-flex">
-            {t.actions.call}
+            {actions.call}
           </a>
           <button
             ref={toggleRef}
@@ -1279,7 +1319,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
             aria-controls="mobile-menu"
             onClick={() => setOpen((v) => !v)}
           >
-            <span className="sr-only">{open ? t.nav.closeMenu : t.nav.openMenu}</span>
+            <span className="sr-only">{open ? nav.closeMenu : nav.openMenu}</span>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
             </svg>
@@ -1287,12 +1327,12 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
         </div>
       </div>
 
-      <nav id="mobile-menu" aria-label={t.nav.label} hidden={!open} className="bg-black px-5 pb-6 md:px-8 lg:hidden">
+      <nav id="mobile-menu" aria-label={nav.label} hidden={!open} className="bg-black px-5 pb-6 md:px-8 lg:hidden">
         <ul className="font-heading text-xl font-semibold">
           {navItems("glow flex min-h-12 items-center rounded text-silver-light")}
         </ul>
         <a href={links.tel} className="btn btn-primary glow mt-4 w-full">
-          {t.actions.call}
+          {actions.call}
         </a>
       </nav>
     </header>
@@ -1313,7 +1353,7 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
   return (
     <>
       <SkipLink label={t.skipLink} />
-      <Header locale={locale} t={t} />
+      <Header locale={locale} nav={t.nav} actions={t.actions} />
       <main id="main" tabIndex={-1} className="outline-none">
         <Hero t={t} />
         {/* sections added in Tasks 13, 16, 17 */}
@@ -1353,9 +1393,6 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
   background-size: 34% 20%, 34% 20%, 100% 55%;
   background-position: 36.2% 47.4%, 63.6% 47.4%, 50% 45.3%;
   background-repeat: no-repeat;
-}
-.hero-glow[data-state="waiting"] {
-  opacity: 0;
 }
 .hero-glow[data-state="playing"] {
   /* keyed to the measured video: flashes at 1.0 s and 1.6 s, on for good from 2.4 s */
@@ -1463,14 +1500,18 @@ import { contactLinks } from "@/lib/contact";
 import { HeroVideo } from "./HeroVideo";
 
 /*
- Mobile (< 1024): the video fills the screen width (rows 1–3); the headline and buttons sit on its black
- lower third (rows 2–3); the lead paragraph follows below (row 4).
+ Mobile portrait (< 1024): the video fills the screen width (rows 1–3); the headline and buttons sit on its
+ black lower third (rows 2–3); the lead paragraph follows below (row 4).
+ Mobile landscape (phones turned sideways, small tablets): the video is too short to hold the text, so it takes
+ row 1 only and the text stacks below it.
+ overflow-clip (both axes) keeps the glow layer, which is larger than the video, from adding scroll height
+ or covering the next section.
  Desktop: text in the left 7/12, the video panel in the right 5/12, vertically centred.
 */
 export function Hero({ t }: { t: Dictionary }) {
   const links = contactLinks();
   return (
-    <section aria-labelledby="hero-title" className="relative overflow-x-clip">
+    <section aria-labelledby="hero-title" className="relative overflow-clip">
       <div className="mx-auto grid max-w-[1200px] grid-rows-[1fr_auto_auto_auto] lg:min-h-svh lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto_auto_auto_1fr] lg:gap-x-6 lg:px-10 lg:pt-20">
         <h1
           id="hero-title"
@@ -1494,7 +1535,7 @@ export function Hero({ t }: { t: Dictionary }) {
 
         {/* The page and the video's edges are both pure black, so the video is fitted (never cropped):
             full width on phones, limited by the screen height on tablets. */}
-        <div className="col-start-1 row-span-3 row-start-1 mx-auto aspect-[9/16] w-[min(100%,calc(100svh*0.5625))] lg:col-start-2 lg:row-span-5 lg:mx-0 lg:h-[min(640px,calc(100svh-10rem))] lg:w-auto lg:self-center lg:justify-self-end">
+        <div className="col-start-1 row-span-3 row-start-1 max-lg:landscape:row-span-1 mx-auto aspect-[9/16] w-[min(100%,calc(100svh*0.5625))] lg:col-start-2 lg:row-span-5 lg:mx-0 lg:h-[min(640px,calc(100svh-10rem))] lg:w-auto lg:self-center lg:justify-self-end">
           <HeroVideo label={t.hero.videoLabel} />
         </div>
       </div>
@@ -1516,7 +1557,7 @@ npm i -D @playwright/test @axe-core/playwright serve
 npx playwright install chromium
 ```
 (If the browser download is blocked on your network, use an installed Chrome: `CHROME_PATH=/usr/bin/google-chrome npm run test:e2e`.)
-`package.json` scripts: `"test:e2e": "playwright test"`, `"serve:out": "serve out -l 4173"`.
+`package.json` scripts: `"test:e2e": "playwright test"`, `"serve:out": "serve out -l 4173"`, `"screenshots": "SCREENSHOTS=1 playwright test screenshots"` (screenshots only run on request).
 `playwright.config.ts`:
 ```ts
 import { defineConfig } from "@playwright/test";
@@ -1528,12 +1569,22 @@ export default defineConfig({
     // Optional: use an installed Chrome instead of Playwright's own browser (e.g. CHROME_PATH=/usr/bin/google-chrome).
     launchOptions: process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
   },
-  webServer: { command: "npm run serve:out", url: "http://localhost:4173/ro/", reuseExistingServer: true },
+  webServer: { command: "npm run serve:out", url: "http://localhost:4173/ro/", reuseExistingServer: !process.env.CI },
 });
 ```
 - [ ] **Step 2: `tests/e2e/header.spec.ts`**
 ```ts
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+// Until the sections below the hero exist, give the page something to scroll.
+async function scrollDown(page: Page) {
+  await page.evaluate(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "2000px";
+    document.querySelector("main")?.append(spacer);
+    window.scrollTo(0, 400);
+  });
+}
 
 test("skip link is the first Tab stop and jumps to main", async ({ page }) => {
   await page.goto("/ro/");
@@ -1542,6 +1593,9 @@ test("skip link is the first Tab stop and jumps to main", async ({ page }) => {
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#main$/);
+  await expect(page.locator("main")).toBeFocused();
+  // the skip target must not draw a focus ring around the whole page
+  await expect(page.locator("main")).toHaveCSS("outline-style", "none");
 });
 
 test("mobile menu opens, closes with Escape and returns focus", async ({ page }) => {
@@ -1568,7 +1622,7 @@ test("a menu link closes the menu", async ({ page }) => {
 test("language switch goes to /ru/", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/ro/");
-  await page.getByRole("link", { name: "RU" }).click();
+  await page.getByRole("link", { name: "Русский" }).click();
   await expect(page).toHaveURL(/\/ru\/$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
 });
@@ -1587,7 +1641,7 @@ test("header turns solid on scroll", async ({ page }) => {
   await page.goto("/ro/");
   const header = page.getByRole("banner");
   await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await page.mouse.wheel(0, 400);
+  await scrollDown(page);
   await expect(header).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
@@ -1596,8 +1650,23 @@ test("on mobile the header logo appears only once the header is solid", async ({
   await page.goto("/ro/");
   const logo = page.getByRole("banner").getByRole("img", { name: "Auto VIT" });
   await expect(logo).toBeHidden();
-  await page.mouse.wheel(0, 400);
+  await scrollDown(page);
   await expect(logo).toBeVisible();
+});
+
+test("buttons show one focus ring (the glow), not the outline as well", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  const call = page.getByRole("banner").getByRole("link", { name: "Sună acum" });
+  await call.focus();
+  await expect(call).toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+  await expect(call).toHaveCSS("box-shadow", /169, 212, 255/);
+});
+
+test("page has a title and the language links have names", async ({ page }) => {
+  await page.goto("/ro/");
+  await expect(page).toHaveTitle(/Auto VIT/);
+  await expect(page.getByRole("link", { name: "Русский" })).toHaveAttribute("href", "/ru/");
 });
 ```
 - [ ] **Step 3: `tests/e2e/hero.spec.ts`**
@@ -1608,9 +1677,11 @@ test("plays the video and syncs the glow when motion is allowed", async ({ page 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/ro/");
   await expect(page.getByTestId("hero-video")).toBeAttached();
-  await expect(page.getByTestId("hero-glow")).toHaveAttribute("data-state", "playing");
-  // the glow animation ends fully lit, like the poster
-  await expect(page.getByTestId("hero-glow")).toHaveCSS("opacity", "1", { timeout: 6000 });
+  const glow = page.getByTestId("hero-glow");
+  await expect(glow).toHaveAttribute("data-state", "playing");
+  // wait for the flicker animation to finish, then it must rest fully lit, like the poster
+  await glow.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await expect(glow).toHaveCSS("opacity", "1");
 });
 
 test("shows only the poster, with the glow on, with reduced motion", async ({ page }) => {
@@ -1655,12 +1726,18 @@ test("the video never crops the logo on a narrow phone", async ({ page }) => {
 ```ts
 import { test } from "@playwright/test";
 
+// Only with `npm run screenshots` (they write files to docs/screenshots and assert nothing).
+test.skip(!process.env.SCREENSHOTS, "set SCREENSHOTS=1 to take screenshots");
+
 // realistic screen heights for each width
 const sizes = [
   [360, 780],
   [768, 1024],
   [1024, 768],
   [1440, 900],
+  // short landscape screens: phone sideways, small tablet / laptop window
+  [740, 360],
+  [900, 600],
 ] as const;
 
 for (const locale of ["ro", "ru"]) {
@@ -1675,7 +1752,7 @@ for (const locale of ["ro", "ru"]) {
   }
 }
 ```
-- [ ] **Step 5: Run** — `npm run build && npm run test:e2e` — Expected: all pass; PNGs in `docs/screenshots/`.
+- [ ] **Step 5: Run** — `npm run build && npm run test:e2e && npm run screenshots` — Expected: all pass; PNGs in `docs/screenshots/`.
 - [ ] **Step 6:** `git add -A && git commit -m "test: add browser tests and screenshots for header and hero"`
 
 **CHECKPOINT — Phase 3.** Show `docs/screenshots/ro-360.png` and `ro-1440.png`, test output, and run `requesting-code-review`. Wait for "OK".
@@ -2556,7 +2633,7 @@ export default async function Privacy({ params }: { params: Promise<{ locale: Lo
   return (
     <>
       <SkipLink label={t.skipLink} />
-      <Header locale={locale} t={t} />
+      <Header locale={locale} nav={t.nav} actions={t.actions} />
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-20">
         <h1 className="font-heading text-3xl font-bold">{t.privacy.title}</h1>
         <p className="mt-6 max-w-[65ch] text-silver">{t.privacy.body}</p>
@@ -2831,7 +2908,7 @@ export function localBusinessJsonLd(): Record<string, unknown> {
 }
 ```
 - [ ] **Step 4:** `npm test` — Expected: PASS.
-- [ ] **Step 5: Metadata + JSON-LD in `src/app/[locale]/layout.tsx`.** Add:
+- [ ] **Step 5: Metadata + JSON-LD in `src/app/[locale]/layout.tsx`.** Replace the short `generateMetadata` added in Phase 3 (title + description only) with:
 ```tsx
 import type { Metadata } from "next";
 import { getDictionary } from "@/lib/i18n";

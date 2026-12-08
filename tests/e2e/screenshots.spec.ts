@@ -1,11 +1,17 @@
 import { test } from "@playwright/test";
 
+// Only with `npm run screenshots` (they write files to docs/screenshots and assert nothing).
+test.skip(!process.env.SCREENSHOTS, "set SCREENSHOTS=1 to take screenshots");
+
 // realistic screen heights for each width
 const sizes = [
   [360, 780],
   [768, 1024],
   [1024, 768],
   [1440, 900],
+  // short landscape screens: phone sideways, small tablet / laptop window
+  [740, 360],
+  [900, 600],
 ] as const;
 
 for (const locale of ["ro", "ru"]) {

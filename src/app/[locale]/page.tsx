@@ -10,7 +10,7 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
   return (
     <>
       <SkipLink label={t.skipLink} />
-      <Header locale={locale} t={t} />
+      <Header locale={locale} nav={t.nav} actions={t.actions} />
       <main id="main" tabIndex={-1} className="outline-none">
         <Hero t={t} />
         {/* sections added in Tasks 13, 16, 17 */}

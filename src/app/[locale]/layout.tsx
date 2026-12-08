@@ -1,9 +1,18 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import "@fontsource-variable/montserrat";
 import "@fontsource-variable/inter";
-import { isLocale, locales } from "@/lib/locale";
+import { getDictionary } from "@/lib/i18n";
+import { isLocale, locales, type Locale } from "@/lib/locale";
 
 export const dynamicParams = false;
+
+// Title and description per language (Task 19 adds hreflang, Open Graph and JSON-LD).
+export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
+  const { locale } = await params;
+  const t = getDictionary(locale);
+  return { title: t.meta.title, description: t.meta.description };
+}
 
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));

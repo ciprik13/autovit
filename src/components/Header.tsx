@@ -8,7 +8,16 @@ import { Logo } from "./Logo";
 
 const SECTIONS = ["import", "how", "cars", "faq", "contact"] as const;
 
-export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
+/** Gets only the texts it needs: a client component's props are serialized into every page. */
+export function Header({
+  locale,
+  nav,
+  actions,
+}: {
+  locale: Locale;
+  nav: Dictionary["nav"];
+  actions: Dictionary["actions"];
+}) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -38,7 +47,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
     SECTIONS.map((id) => (
       <li key={id}>
         <a href={`/${locale}/#${id}`} onClick={() => setOpen(false)} className={className}>
-          {t.nav[id]}
+          {nav[id]}
         </a>
       </li>
     ));
@@ -58,16 +67,16 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
           <Logo className="h-10 w-auto lg:h-[52px]" />
         </a>
 
-        <nav aria-label={t.nav.label} className="hidden lg:block">
+        <nav aria-label={nav.label} className="hidden lg:block">
           <ul className="flex gap-1 text-[0.9375rem]">
             {navItems("glow block rounded px-3 py-2 text-silver transition-colors hover:text-white")}
           </ul>
         </nav>
 
         <div className="flex items-center gap-2 lg:gap-4">
-          <LanguageSwitch locale={locale} label={t.nav.language} />
+          <LanguageSwitch locale={locale} label={nav.language} />
           <a href={links.tel} className="btn btn-sm btn-primary glow hidden lg:inline-flex">
-            {t.actions.call}
+            {actions.call}
           </a>
           <button
             ref={toggleRef}
@@ -77,7 +86,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
             aria-controls="mobile-menu"
             onClick={() => setOpen((v) => !v)}
           >
-            <span className="sr-only">{open ? t.nav.closeMenu : t.nav.openMenu}</span>
+            <span className="sr-only">{open ? nav.closeMenu : nav.openMenu}</span>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
             </svg>
@@ -85,12 +94,12 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
         </div>
       </div>
 
-      <nav id="mobile-menu" aria-label={t.nav.label} hidden={!open} className="bg-black px-5 pb-6 md:px-8 lg:hidden">
+      <nav id="mobile-menu" aria-label={nav.label} hidden={!open} className="bg-black px-5 pb-6 md:px-8 lg:hidden">
         <ul className="font-heading text-xl font-semibold">
           {navItems("glow flex min-h-12 items-center rounded text-silver-light")}
         </ul>
         <a href={links.tel} className="btn btn-primary glow mt-4 w-full">
-          {t.actions.call}
+          {actions.call}
         </a>
       </nav>
     </header>

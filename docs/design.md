@@ -32,8 +32,8 @@ The subject is a man who goes abroad and brings back the exact car you asked for
 | `white` | `#FFFFFF` | Body text. |
 
 **Glow recipe** (the only "effect" on the page):
-- Ambient (hero only): `radial-gradient(closest-side, rgb(169 212 255 / .22), transparent)` on two ellipses centred on the headlights, blurred by their own falloff, `mix-blend-mode: screen`.
-- Interactive (hover + `:focus-visible`): `box-shadow: 0 0 0 1px #A9D4FF, 0 0 24px rgb(169 212 255 / .35)`; on the red button the ring stays ice-blue (light on a red object), so focus is always the same colour.
+- Ambient (hero only): two hot spots `radial-gradient(closest-side, rgb(169 212 255 / .3) → .12 → .03 → transparent)` centred on the headlights (measured: 30% / 70% across, 46% down in the frame), plus one wide faint wash (`/ .1`) between them that spills onto the page; `mix-blend-mode: screen`; clipped at the hero's edges.
+- Interactive (`:focus-visible`, and `:hover` only on devices with a real pointer, so it never sticks after a tap): `box-shadow: 0 0 0 1px #A9D4FF, 0 0 24px rgb(169 212 255 / .35)` replaces the default outline (one ring, not two); on the red button the ring stays ice-blue (light on a red object), so focus is always the same colour.
 
 **Contrast** (measured by `tests/unit/contrast.test.ts`, all exact to 2 decimals):
 
@@ -91,8 +91,8 @@ Timeline of `headlights.mp4` (measured): black 0–0.3 s → logo fades in by 0.
 
 Page sequence:
 1. HTML loads with the **poster** (lit logo) and the glow **at full strength**, so the no-JS / reduced-motion page is already the final state.
-2. After `window.load`, if motion is allowed, mount the video and set the glow to 0.
-3. On the video's `playing` event, start one CSS animation on the glow layer, 2.6 s, keyed to the video: off → flash at 1.0 s (38%) → off → flash at 1.6 s (62%) → on from 2.4 s (92%) and stay on (`animation-fill-mode: forwards`).
+2. After `window.load`, if motion is allowed, mount the video (it shows the lit poster until it plays; the glow stays on). If it has not started after 3 s, or autoplay is refused, go back to step 1's state.
+3. On the video's `playing` event (frame 0 is black), start one CSS animation on the glow layer, 2.6 s, keyed to the video: off → flash at 1.0 s (38%) → off → flash at 1.6 s (62%) → on from 2.4 s (92%) and stay on (`animation-fill-mode: forwards`).
 4. The video ends on its last frame. No loop, no replay button.
 
 `prefers-reduced-motion: reduce` → no video element, glow on, nothing moves (already covered by the e2e test in Task 11).
@@ -214,8 +214,8 @@ A keeps the video sharp (shown at ≤ 380 px wide from a 720 px source), puts th
 │                              │   logo appears once it turns solid
 ├──────────────────────────────┤
 │                              │
-│          ▄▄▄▄▄▄▄▄            │  HERO = the video, full screen
-│      ░◉ AUTO VIT ◉░          │  (100svh, object-fit: cover)
+│          ▄▄▄▄▄▄▄▄            │  HERO = the video at full width
+│      ░◉ AUTO VIT ◉░          │  (fitted, never cropped: 9:16)
 │         ────────             │  logo sits in the upper middle
 │        IMPORT AUTO           │
 │                              │
@@ -304,7 +304,7 @@ Changes this requires against `docs/plan.md` code (applied when those tasks run)
 - Task 13 `ImportCountries`: drop the `→` after "Cere o ofertă".
 - Task 13 `Cars`: status/year/origin as designed above (already a `dl`; no middle dots).
 - Task 16 `RequestForm`: add the "Preferi să vorbești?" block with phone + Viber/WhatsApp/Telegram (new keys `form.altTitle` RO "Preferi să vorbești?" / RU "Удобнее поговорить?").
-- Task 10 `Hero` + `HeroVideo`: glow layer with the keyed animation from §5; on mobile the video fills `100svh` and H1 + buttons overlay its lower third; the lead paragraph renders below.
+- Task 10 `Hero` + `HeroVideo`: glow layer with the keyed animation from §5; on mobile portrait the video is fitted to the width (cropping it with `object-fit: cover` cut off "AUTO VIT" on tall phones) and H1 + buttons overlay its black lower third; on mobile landscape (short screens) the text stacks under the video instead; the lead paragraph renders below.
 - Task 9 `Header`: header hairline `border-b border-steel` only when solid; on < 1024 px the logo is `invisible` until the header is solid (still in the DOM for the link).
 
 ## 9. Review against the brief
