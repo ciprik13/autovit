@@ -21,10 +21,18 @@ Put local secrets in `.dev.vars` (never commit it):
 TELEGRAM_BOT_TOKEN=...
 TELEGRAM_CHAT_ID=...
 ```
+To test the form without sending real Telegram messages, run a fake Telegram and point the function at it:
+```bash
+node scripts/mock-telegram.mjs        # terminal 1: prints every message it receives
+# .dev.vars: add TELEGRAM_API_BASE=http://localhost:9999 (any token / chat id)
+npm run build && npm run preview      # terminal 2, then submit the form at http://localhost:8788/ro/#cerere
+```
+Remove the `TELEGRAM_API_BASE` line to send to the real bot.
 
 ## Tests
 ```bash
-npm test             # unit tests (Vitest)
+npm test             # unit tests (Vitest), including the form function
+npm run typecheck    # app + Cloudflare function
 npm run test:e2e     # browser tests (Playwright, from Phase 3; needs `npm run build` first)
 ```
 

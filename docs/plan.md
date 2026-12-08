@@ -2469,27 +2469,45 @@ npm i -D wrangler @cloudflare/workers-types
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "include": ["./**/*.ts", "../src/lib/**/*.ts"]
+  "include": ["./**/*.ts"]
 }
 ```
 Also add `"functions"` to the `exclude` array of the root `tsconfig.json` so Next does not type-check it with DOM types.
 - [ ] **Step 6: `functions/api/request.ts`**
 ```ts
-import { validateRequest, type RequestInput } from "../../src/lib/validate-request";
+// Cloudflare Pages Function: POST /api/request
+// Validates the request form (same rules as the browser) and forwards it to Vitalie's Telegram via a bot.
 import { formatTelegramMessage } from "../../src/lib/telegram";
+import { validateRequest, type RequestInput } from "../../src/lib/validate-request";
 
 interface Env {
   TELEGRAM_BOT_TOKEN: string;
   TELEGRAM_CHAT_ID: string;
+  /** Only for local tests against a fake Telegram. Leave unset in production. */
+  TELEGRAM_API_BASE?: string;
 }
+
+// The part of Cloudflare's EventContext this handler uses. Typed locally (instead of the global
+// PagesFunction type) so the file also type-checks in the app's TypeScript setup, where tests import it.
+type Context = { request: Request; env: Env };
+
+const MAX_BODY_BYTES = 8_000; // the form is small; refuse anything bigger
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  let body: Partial<RequestInput> & { locale?: string };
+export async function onRequestPost({ request, env }: Context): Promise<Response> {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
+    console.error("request form: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set");
+    return json({ ok: false }, 500);
+  }
+
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_BYTES) return json({ ok: false, errors: {} }, 413);
+
+  let body: Partial<Record<keyof RequestInput | "locale", unknown>>;
   try {
-    body = await request.json();
+    body = JSON.parse(raw);
   } catch {
     return json({ ok: false, errors: {} }, 400);
   }
@@ -2505,12 +2523,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   });
 
   if (!result.ok) {
+    // Honeypot filled: pretend success so bots learn nothing.
     if (result.spam) return json({ ok: true });
     return json({ ok: false, errors: result.errors }, 400);
   }
 
   const locale = body.locale === "ru" ? "ru" : "ro";
-  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+  const base = env.TELEGRAM_API_BASE ?? "https://api.telegram.org";
+  const res = await fetch(`${base}/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -2521,8 +2541,118 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     }),
   });
 
-  return res.ok ? json({ ok: true }) : json({ ok: false }, 502);
-};
+  if (!res.ok) {
+    console.error("request form: Telegram answered", res.status, await res.text());
+    return json({ ok: false }, 502);
+  }
+  return json({ ok: true });
+}
+```
+- [ ] **Step 6b: Unit-test the function** (changed during execution: the handler is typed with a local `Context` type instead of the global `PagesFunction`, so tests can import it under the app's TypeScript config; `TELEGRAM_API_BASE` lets local tests use a fake Telegram). `tests/unit/request-function.test.ts`:
+```ts
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { onRequestPost } from "../../functions/api/request";
+
+const env = { TELEGRAM_BOT_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" };
+const valid = { name: "Ion", phone: "068519822", car: "Toyota RAV4", budget: "20 000 €", locale: "ru" };
+
+function call(body: unknown, e: Partial<typeof env> = env) {
+  const request = new Request("https://autovit.pages.dev/api/request", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+  return onRequestPost({ request, env: e as typeof env });
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("POST /api/request", () => {
+  it("sends a valid request to the Telegram bot and answers ok", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{"ok":true}', { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await call(valid);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.telegram.org/bot123:abc/sendMessage");
+    const sent = JSON.parse(init.body);
+    expect(sent.chat_id).toBe("42");
+    expect(sent.parse_mode).toBe("HTML");
+    expect(sent.text).toContain("Toyota RAV4");
+    expect(sent.text).toContain("(RU)");
+  });
+
+  it("answers 400 with field errors and does not call Telegram", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await call({ ...valid, phone: "abc", name: "" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ ok: false, errors: { name: "required", phone: "invalidPhone" } });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("silently drops spam (honeypot filled)", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await call({ ...valid, website: "http://spam.example" });
+    expect(res.status).toBe(200);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 to a body that is not JSON", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    expect((await call("not json")).status).toBe(400);
+  });
+
+  it("answers 413 to an oversized body", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    expect((await call({ ...valid, message: "a".repeat(9000) })).status).toBe(413);
+  });
+
+  it("answers 502 when Telegram refuses", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Unauthorized", { status: 401 })));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await call(valid)).status).toBe(502);
+  });
+
+  it("answers 500 when the secrets are missing", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await call(valid, {})).status).toBe(500);
+  });
+
+  it("escapes HTML the visitor typed", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await call({ ...valid, name: "<b>Ion</b>" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).text).toContain("&lt;b&gt;Ion&lt;/b&gt;");
+  });
+});
+```
+Add `"typecheck": "tsc --noEmit && tsc -p functions/tsconfig.json"` to `package.json`. Fake Telegram for manual checks: `scripts/mock-telegram.mjs`:
+```js
+// A fake Telegram Bot API for testing the request form locally, without sending real messages.
+// 1. node scripts/mock-telegram.mjs            (listens on http://localhost:9999)
+// 2. in .dev.vars:  TELEGRAM_API_BASE=http://localhost:9999  (plus any TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)
+// 3. npm run build && npm run preview, then submit the form: the message is printed here.
+import { createServer } from "node:http";
+
+createServer((req, res) => {
+  let body = "";
+  req.on("data", (chunk) => (body += chunk));
+  req.on("end", () => {
+    console.log(`${req.method} ${req.url}`);
+    try {
+      const { chat_id, text } = JSON.parse(body);
+      console.log(`→ chat ${chat_id}:\n${text}\n`);
+    } catch {
+      console.log(body);
+    }
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end('{"ok":true,"result":{}}');
+  });
+}).listen(9999, () => console.log("fake Telegram on http://localhost:9999"));
 ```
 - [ ] **Step 7: Create the bot (owner does this, ~5 min)**
   1. In Telegram, open `@BotFather` → `/newbot` → name "Auto VIT Cereri", username e.g. `autovit_cereri_bot`. Copy the token.
