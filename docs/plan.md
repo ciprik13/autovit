@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Business: Auto VIT, "IMPORT AUTO", owner Vitalie Țurcanu. Imports from USA, Europe, South Korea, China.
-- Phone: `+373 68 519 822` → `tel:+37368519822`. Active messengers: Viber, WhatsApp, Telegram (all three).
+- Phone: `+373 68 519 822` → `tel:+37368519822`. Active messengers: Viber, WhatsApp, Telegram (all three). Telegram username: `@Turik_007` → `https://t.me/Turik_007` (confirmed by the owner).
 - Social: TikTok only → `https://www.tiktok.com/@autovit5`. No Instagram/Facebook.
 - Address: `str. Cucorilor 16/1, Chișinău` (comma-below ș). Map link: `https://www.google.com/maps/search/?api=1&query=str.%20Cucorilor%2016%2F1%2C%20Chi%C8%99in%C4%83u`.
 - Hours: RO `Lun–Vin 09:00–18:00, Sâm 10:00–14:00, Dum închis`; RU `Пн–Пт 09:00–18:00, Сб 10:00–14:00, Вс выходной`.
@@ -1063,7 +1063,7 @@ describe("contactLinks", () => {
   it("builds the phone link", () => expect(l.tel).toBe("tel:+37368519822"));
   it("builds the Viber link", () => expect(l.viber).toBe("viber://chat?number=%2B37368519822"));
   it("builds the WhatsApp link", () => expect(l.whatsapp).toBe("https://wa.me/37368519822"));
-  it("builds the Telegram link", () => expect(l.telegram).toBe("https://t.me/+37368519822"));
+  it("builds the Telegram link from the username", () => expect(l.telegram).toBe("https://t.me/Turik_007"));
   it("uses the TikTok profile", () => expect(l.tiktok).toBe("https://www.tiktok.com/@autovit5"));
   it("builds the map search link with ș and ă encoded", () =>
     expect(l.map).toBe(
@@ -1078,6 +1078,7 @@ describe("contactLinks", () => {
 export const CONTACT = {
   phoneDisplay: "+373 68 519 822",
   phoneE164: "+37368519822",
+  telegram: "Turik_007", // Vitalie's Telegram username (a phone-number link only works if his privacy settings allow it)
   tiktok: "https://www.tiktok.com/@autovit5",
   mapsQuery: "str. Cucorilor 16/1, Chișinău",
 } as const;
@@ -1097,13 +1098,13 @@ export function contactLinks(): ContactLinks {
     tel: `tel:${CONTACT.phoneE164}`,
     viber: `viber://chat?number=${encodeURIComponent(CONTACT.phoneE164)}`,
     whatsapp: `https://wa.me/${digits}`,
-    telegram: `https://t.me/${CONTACT.phoneE164}`,
+    telegram: `https://t.me/${CONTACT.telegram}`,
     tiktok: CONTACT.tiktok,
     map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CONTACT.mapsQuery)}`,
   };
 }
 ```
-- [ ] **Step 4:** `npm test` — Expected: PASS. Then manually confirm on a phone (Phase 3 checkpoint): Viber and Telegram links open a chat with the number. Telegram's `t.me/+<phone>` works only if Vitalie's privacy setting allows finding him by number; if it fails, ask the owner for his `@username` and use `https://t.me/<username>`.
+- [ ] **Step 4:** `npm test` — Expected: PASS. Then manually confirm on a phone (Phase 3 checkpoint): Viber opens a chat with the number and Telegram opens `@Turik_007`.
 - [ ] **Step 5:** `git add src/lib/contact.ts tests/unit/contact.test.ts && git commit -m "feat: add contact link builders"`
 
 ### Task 9: Header (skip link, nav, language switch, call button, mobile menu)
@@ -2888,7 +2889,7 @@ test("contact section has every channel", async ({ page }) => {
   const contact = page.locator("#contact");
   await expect(contact.getByRole("link", { name: /Viber/ })).toHaveAttribute("href", "viber://chat?number=%2B37368519822");
   await expect(contact.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", "https://wa.me/37368519822");
-  await expect(contact.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", "https://t.me/+37368519822");
+  await expect(contact.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", "https://t.me/Turik_007");
   await expect(contact.getByRole("link", { name: "TikTok" })).toHaveAttribute("href", "https://www.tiktok.com/@autovit5");
   await expect(contact.getByText("str. Cucorilor 16/1, Chișinău")).toBeVisible();
 });
@@ -3397,5 +3398,5 @@ When a custom domain is connected, rebuild with `NEXT_PUBLIC_SITE_URL=https://<d
 ## Open questions for the owner (do not block Phase 1)
 
 1. Approve the contrast rule: steel only for borders on black, silver for secondary text, added `field-line #8A949C` for form borders.
-2. Telegram link uses `t.me/+37368519822`; this needs Vitalie's privacy setting "Who can find me by my number: Everybody". Otherwise give his `@username`.
+2. ~~Telegram link~~ — resolved: owner gave `@Turik_007`, link is `https://t.me/Turik_007`.
 3. Russian form of the street name in the Contact section.

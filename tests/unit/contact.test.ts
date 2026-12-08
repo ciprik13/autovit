@@ -6,7 +6,7 @@ describe("contactLinks", () => {
   it("builds the phone link", () => expect(l.tel).toBe("tel:+37368519822"));
   it("builds the Viber link", () => expect(l.viber).toBe("viber://chat?number=%2B37368519822"));
   it("builds the WhatsApp link", () => expect(l.whatsapp).toBe("https://wa.me/37368519822"));
-  it("builds the Telegram link", () => expect(l.telegram).toBe("https://t.me/+37368519822"));
+  it("builds the Telegram link from the username", () => expect(l.telegram).toBe("https://t.me/Turik_007"));
   it("uses the TikTok profile", () => expect(l.tiktok).toBe("https://www.tiktok.com/@autovit5"));
   it("builds the map search link with ș and ă encoded", () =>
     expect(l.map).toBe(
