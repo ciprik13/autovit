@@ -20,7 +20,7 @@ test("one card per car in content/cars.json", async ({ page }) => {
   await expect(page.locator("#cars article")).toHaveCount(cars.length);
   const first = page.locator("#cars article").first();
   await expect(first.getByRole("heading", { level: 3 })).toHaveText(cars[0].model);
-  await expect(first.getByText("Poate fi adusă la comandă")).toBeVisible();
+  await expect(first.getByText("Exemplu de ofertă")).toBeVisible();
   await expect(first.getByText(/23\.800\s€/)).toBeVisible();
   await expect(first.getByText("Preț estimativ, la cheie în Moldova")).toBeVisible();
   await expect(first.getByText(/150\.000\skm/)).toBeVisible();

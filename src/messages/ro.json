@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Auto VIT — import auto la comandă din SUA, Europa, Coreea de Sud și China",
+    "title": "Auto VIT — import auto la comandă din SUA, Europa, Coreea, China",
     "description": "Aducem în Moldova mașina pe care o vrei, din SUA, Europa, Coreea de Sud sau China. Ne ocupăm de cumpărare, transport, vămuire și înmatriculare."
   },
   "skipLink": "Sari la conținut",
@@ -88,19 +88,19 @@
     ]
   },
   "cars": {
-    "title": "Mașini aduse și disponibile",
+    "title": "Oferte recente",
     "priceOnRequest": "Preț la cerere",
     "year": "An",
     "origin": "Origine",
     "status": {
       "available": "Disponibilă acum",
       "delivered": "Adusă pentru client",
-      "offer": "Poate fi adusă la comandă"
+      "offer": "Exemplu de ofertă"
     },
     "askAbout": "Întreabă de această mașină",
     "mileage": "Rulaj",
     "engine": "Motor",
-    "priceEstimate": "Preț estimativ, la cheie în Moldova"
+    "priceEstimate": "Preț estimativ, la cheie în Moldova"
   },
   "countryNames": {
     "usa": "SUA",
@@ -158,7 +158,7 @@
     "failure": "Cererea nu a fost trimisă. Încearcă din nou sau sună la +373 68 519 822.",
     "countryEmpty": "Alege țara",
     "consent": "Trimițând cererea, ești de acord cu",
-    "consentLink": "Politica de confidențialitate"
+    "consentLink": "politica de confidențialitate"
   },
   "faq": {
     "title": "Întrebări frecvente",

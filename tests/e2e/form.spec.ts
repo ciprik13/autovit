@@ -141,7 +141,7 @@ test("the visitor is told how their data is used, next to the button", async ({ 
   await page.goto("/ro/#cerere");
   const form = page.locator("#cerere form");
   await expect(form.getByText(/Trimițând cererea, ești de acord cu/)).toBeVisible();
-  await expect(form.getByRole("link", { name: "Politica de confidențialitate" })).toHaveAttribute("href", "/ro/confidentialitate/");
+  await expect(form.getByRole("link", { name: "politica de confidențialitate" })).toHaveAttribute("href", "/ro/confidentialitate/");
 });
 
 test("the country list starts with a readable empty choice", async ({ page }) => {
@@ -169,5 +169,6 @@ test("no Romanian is left on the Russian page except names and placeholders", as
     .filter((l) => /[ăâîșțĂÂÎȘȚ]/.test(l))
     .filter((l) => !/Cucorilor|Chișinău/.test(l))
     .filter((l) => l.trim() !== "Română"); // the language switch names each language in itself
+  expect(text, "Romanian word left on /ru/").not.toMatch(/\bSeria\b|\bMașin|\bPreț\b/);
   expect(leftovers).toEqual([]);
 });

@@ -3,7 +3,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { SkipLink } from "@/components/SkipLink";
 import { getDictionary } from "@/lib/i18n";
-import { alternates } from "@/lib/seo";
+import { alternates, SITE_URL } from "@/lib/seo";
 import type { Locale } from "@/lib/locale";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
@@ -12,6 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: L
   return {
     title: `${t.privacy.title} — Auto VIT`,
     alternates: alternates(locale, "confidentialitate/"),
+    openGraph: { url: `${SITE_URL}/${locale}/confidentialitate/`, title: `${t.privacy.title} — Auto VIT` },
     robots: { index: false }, // the policy text is still a placeholder; index it once it is real
   };
 }

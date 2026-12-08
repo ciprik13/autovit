@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
+import ro from "../../src/messages/ro.json";
+import ru from "../../src/messages/ru.json";
 
-const titles = {
-  ro: "Auto VIT — import auto la comandă din SUA, Europa, Coreea de Sud și China",
-  ru: "Auto VIT — пригон авто на заказ из США, Европы, Южной Кореи и Китая",
-};
+const titles = { ro: ro.meta.title, ru: ru.meta.title };
+
+test("titles fit in a search result (about 60 characters)", () => {
+  for (const t of Object.values(titles)) expect(t.length, t).toBeLessThanOrEqual(65);
+});
 
 for (const locale of ["ro", "ru"] as const) {
   test(`/${locale}/ has title, description, canonical, hreflang and a share image`, async ({ page }) => {
@@ -15,7 +18,7 @@ for (const locale of ["ro", "ru"] as const) {
       await expect(page.locator(`link[rel="alternate"][hreflang="${lang}"]`)).toHaveAttribute("href", new RegExp(`${path}$`));
     }
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/brand\/og\.png$/);
-    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute("content", locale === "ro" ? "ro_MD" : "ru_MD");
+    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute("content", locale === "ro" ? "ro_RO" : "ru_RU");
   });
 }
 
@@ -29,10 +32,12 @@ test("business details for search engines are valid JSON-LD", async ({ page }) =
     telephone: "+37368519822",
     address: { streetAddress: "str. Cucorilor 16/1", addressLocality: "Chișinău", addressCountry: "MD" },
   });
+  // a PNG with a dark background: Google shows logos on white, where the white SVG logo would vanish
+  expect(data.logo).toMatch(/\/brand\/logo-square\.png$/);
 });
 
 test("icons, share image, sitemap and robots are served", async ({ request }) => {
-  for (const path of ["/favicon.ico", "/icon.png", "/apple-icon.png", "/brand/og.png", "/sitemap.xml", "/robots.txt"]) {
+  for (const path of ["/favicon.ico", "/icon.png", "/apple-icon.png", "/brand/og.png", "/brand/logo-square.png", "/sitemap.xml", "/robots.txt"]) {
     expect((await request.get(path)).status(), path).toBe(200);
   }
   const sitemap = await (await request.get("/sitemap.xml")).text();
@@ -43,4 +48,5 @@ test("icons, share image, sitemap and robots are served", async ({ request }) =>
 test("the privacy page is not indexed while its text is a placeholder", async ({ page }) => {
   await page.goto("/ro/confidentialitate/");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/ro\/confidentialitate\/$/);
 });

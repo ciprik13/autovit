@@ -91,20 +91,20 @@
   },
   {
     "id": "bmw-g20-2021",
-    "model": "BMW Seria 3 (G20) plug-in hybrid",
+    "model": "BMW 3 Series (G20) plug-in hybrid",
     "year": 2021,
     "origin": "usa",
     "status": "offer",
     "mileageKm": 160000,
     "engine": {
       "ro": "2.0 plug-in hybrid, benzină",
-      "ru": "2.0 плагин-гибрид, бензин"
+      "ru": "2.0 подключаемый гибрид, бензин"
     },
     "priceEur": 20000,
     "image": "/cars/bmw-g20-2021.webp",
     "imageAlt": {
-      "ro": "BMW Seria 3 (G20) plug-in hybrid, 2021",
-      "ru": "BMW Seria 3 (G20) plug-in hybrid, 2021"
+      "ro": "BMW 3 Series (G20) plug-in hybrid, 2021",
+      "ru": "BMW 3 Series (G20) plug-in hybrid, 2021"
     }
   },
   {

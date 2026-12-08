@@ -51,8 +51,10 @@ test("the video never crops the logo on a narrow phone", async ({ page }) => {
 
 for (const locale of ["ro", "ru"]) {
   for (const [width, height] of [
+    [320, 568],
     [360, 780],
     [390, 844],
+    [412, 915],
     [768, 1024],
   ]) {
     test(`/${locale}/ @${width}: the headline never covers the logo in the video`, async ({ page }) => {

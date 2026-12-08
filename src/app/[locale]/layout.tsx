@@ -22,8 +22,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: L
     openGraph: {
       type: "website",
       siteName: "Auto VIT",
-      locale: locale === "ro" ? "ro_MD" : "ru_MD",
-      alternateLocale: locale === "ro" ? ["ru_MD"] : ["ro_MD"],
+      // Facebook only accepts its own locale list, which has ro_RO / ru_RU but no _MD variants
+      locale: locale === "ro" ? "ro_RO" : "ru_RU",
+      alternateLocale: locale === "ro" ? ["ru_RU"] : ["ro_RO"],
       url: `${SITE_URL}/${locale}/`,
       title: t.meta.title,
       description: t.meta.description,

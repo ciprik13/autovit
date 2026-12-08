@@ -18,7 +18,8 @@ export function localBusinessJsonLd(): Record<string, unknown> {
     name: "Auto VIT",
     slogan: "IMPORT AUTO",
     url: `${SITE_URL}/ro/`,
-    logo: `${SITE_URL}/brand/logo-dark.svg`,
+    // PNG on black: Google shows logos on white backgrounds, where the white SVG logo would be invisible
+    logo: `${SITE_URL}/brand/logo-square.png`,
     image: `${SITE_URL}/brand/og.png`,
     telephone: CONTACT.phoneE164,
     founder: { "@type": "Person", name: "Vitalie Țurcanu" },

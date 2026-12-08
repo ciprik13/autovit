@@ -3710,7 +3710,8 @@ export function localBusinessJsonLd(): Record<string, unknown> {
     name: "Auto VIT",
     slogan: "IMPORT AUTO",
     url: `${SITE_URL}/ro/`,
-    logo: `${SITE_URL}/brand/logo-dark.svg`,
+    // PNG on black: Google shows logos on white backgrounds, where the white SVG logo would be invisible
+    logo: `${SITE_URL}/brand/logo-square.png`,
     image: `${SITE_URL}/brand/og.png`,
     telephone: CONTACT.phoneE164,
     founder: { "@type": "Person", name: "Vitalie Țurcanu" },
@@ -3833,32 +3834,51 @@ await shot(
 );
 await browser.close();
 
-// Small icons show only the car front with its lit headlights: the full logo's text is unreadable at 32-180 px.
-// Find the car: bright pixels in the upper half, down to the first empty band above the wordmark.
+// Small icons show only the car front with its lit headlights: the full logo's text is unreadable at 16-512 px.
+// Find the car: bright pixels from the top, down to the first empty band above the wordmark.
 const { data, info } = await sharp(`${tmp}/square.png`).raw().toBuffer({ resolveWithObject: true });
+const fail = (why) => {
+  console.error(`render-brand: ${why}. Check public/brand/logo-headlights.svg renders, then run again.`);
+  process.exit(1);
+};
 const bright = (x, y) => {
   const i = (y * info.width + x) * info.channels;
   return data[i] + data[i + 1] + data[i + 2] > 150;
 };
-const rowLit = (y) => { for (let x = 0; x < info.width; x += 2) if (bright(x, y)) return true; return false; };
+const rowLit = (y) => {
+  if (y >= info.height) return false;
+  for (let x = 0; x < info.width; x += 2) if (bright(x, y)) return true;
+  return false;
+};
 let top = 0;
-while (!rowLit(top)) top++;
+while (top < info.height && !rowLit(top)) top++;
+if (top >= info.height / 2) fail("no logo found in the upper half of the render");
 let bottom = top;
 while (bottom < info.height && [0, 1, 2, 3, 4, 5].some((d) => rowLit(bottom + d))) bottom++;
 let left = info.width, right = 0;
 for (let y = top; y < bottom; y++) for (let x = 0; x < info.width; x++) if (bright(x, y)) { left = Math.min(left, x); right = Math.max(right, x); }
+const ratio = (right - left) / (bottom - top);
+// the car front is about 2.75:1; outside 2-4 the crop caught the wordmark or a stray glow
+if (!(ratio > 2 && ratio < 4)) fail(`the car crop has an unexpected shape (${ratio.toFixed(2)}:1)`);
 const pad = Math.round((right - left) * 0.07);
-const car = await sharp(`${tmp}/square.png`)
-  .extract({ left: left - pad, top: top - pad, width: right - left + 2 * pad, height: bottom - top + Math.round(pad * 1.5) })
-  .toBuffer();
-const side = right - left + 2 * pad;
+const box = {
+  left: Math.max(0, left - pad),
+  top: Math.max(0, top - pad),
+  width: Math.min(info.width, right + pad) - Math.max(0, left - pad),
+  height: Math.min(info.height, bottom + Math.round(pad / 2)) - Math.max(0, top - pad),
+};
+// brighten the thin silver lines a little, so the car still reads at 32 px
+const car = await sharp(`${tmp}/square.png`).extract(box).modulate({ brightness: 1.35 }).toBuffer();
+const side = box.width;
 const carSquare = await sharp({ create: { width: side, height: side, channels: 3, background: "#000" } })
   .composite([{ input: car, gravity: "center" }])
   .png()
   .toBuffer();
 
-await sharp(`${tmp}/square.png`).resize(512).png().toFile("src/app/icon.png");
+await sharp(carSquare).resize(512).png().toFile("src/app/icon.png");
 await sharp(carSquare).resize(180).png().toFile("src/app/apple-icon.png");
+// Full logo with wordmark, square, on black: the logo search engines show (schema.org "logo").
+await sharp(`${tmp}/square.png`).resize(512).png().toFile("public/brand/logo-square.png");
 // favicon.ico holding one 32x32 PNG (ICO header + one directory entry + the PNG)
 const png32 = await sharp(carSquare).resize(32).png().toBuffer();
 const header = Buffer.from([0, 0, 1, 0, 1, 0]);
@@ -3870,7 +3890,7 @@ entry.writeUInt16LE(32, 6);
 entry.writeUInt32LE(png32.length, 8);
 entry.writeUInt32LE(22, 12);
 await writeFile("src/app/favicon.ico", Buffer.concat([header, entry, png32]));
-console.log("written: public/brand/og.png, src/app/icon.png, src/app/apple-icon.png, src/app/favicon.ico");
+console.log("written: public/brand/og.png, public/brand/logo-square.png, src/app/icon.png, src/app/apple-icon.png, src/app/favicon.ico");
 ```
 Run: `rm -f src/app/favicon.ico && node scripts/render-brand.mjs` (removes the default Next favicon first). Expected: `public/brand/og.png` (1200×630), `src/app/icon.png`, `src/app/apple-icon.png`, `src/app/favicon.ico`. Open `og.png` and check the logo is centred and the glow is not cut.
 - [ ] **Step 7b: Layout as built** (changed during execution: `viewport.themeColor`, Twitter card, `jsonLdScript()` escapes `<`; small icons use only the car front because the full logo is unreadable at 32–180 px). `src/app/[locale]/layout.tsx`:
@@ -3899,8 +3919,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: L
     openGraph: {
       type: "website",
       siteName: "Auto VIT",
-      locale: locale === "ro" ? "ro_MD" : "ru_MD",
-      alternateLocale: locale === "ro" ? ["ru_MD"] : ["ro_MD"],
+      // Facebook only accepts its own locale list, which has ro_RO / ru_RU but no _MD variants
+      locale: locale === "ro" ? "ro_RO" : "ru_RU",
+      alternateLocale: locale === "ro" ? ["ru_RU"] : ["ro_RO"],
       url: `${SITE_URL}/${locale}/`,
       title: t.meta.title,
       description: t.meta.description,
@@ -3937,11 +3958,14 @@ export default async function LocaleLayout({
 Browser test `tests/e2e/seo.spec.ts`:
 ```ts
 import { expect, test } from "@playwright/test";
+import ro from "../../src/messages/ro.json";
+import ru from "../../src/messages/ru.json";
 
-const titles = {
-  ro: "Auto VIT — import auto la comandă din SUA, Europa, Coreea de Sud și China",
-  ru: "Auto VIT — пригон авто на заказ из США, Европы, Южной Кореи и Китая",
-};
+const titles = { ro: ro.meta.title, ru: ru.meta.title };
+
+test("titles fit in a search result (about 60 characters)", () => {
+  for (const t of Object.values(titles)) expect(t.length, t).toBeLessThanOrEqual(65);
+});
 
 for (const locale of ["ro", "ru"] as const) {
   test(`/${locale}/ has title, description, canonical, hreflang and a share image`, async ({ page }) => {
@@ -3953,7 +3977,7 @@ for (const locale of ["ro", "ru"] as const) {
       await expect(page.locator(`link[rel="alternate"][hreflang="${lang}"]`)).toHaveAttribute("href", new RegExp(`${path}$`));
     }
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/brand\/og\.png$/);
-    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute("content", locale === "ro" ? "ro_MD" : "ru_MD");
+    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute("content", locale === "ro" ? "ro_RO" : "ru_RU");
   });
 }
 
@@ -3967,10 +3991,12 @@ test("business details for search engines are valid JSON-LD", async ({ page }) =
     telephone: "+37368519822",
     address: { streetAddress: "str. Cucorilor 16/1", addressLocality: "Chișinău", addressCountry: "MD" },
   });
+  // a PNG with a dark background: Google shows logos on white, where the white SVG logo would vanish
+  expect(data.logo).toMatch(/\/brand\/logo-square\.png$/);
 });
 
 test("icons, share image, sitemap and robots are served", async ({ request }) => {
-  for (const path of ["/favicon.ico", "/icon.png", "/apple-icon.png", "/brand/og.png", "/sitemap.xml", "/robots.txt"]) {
+  for (const path of ["/favicon.ico", "/icon.png", "/apple-icon.png", "/brand/og.png", "/brand/logo-square.png", "/sitemap.xml", "/robots.txt"]) {
     expect((await request.get(path)).status(), path).toBe(200);
   }
   const sitemap = await (await request.get("/sitemap.xml")).text();
@@ -3981,6 +4007,7 @@ test("icons, share image, sitemap and robots are served", async ({ request }) =>
 test("the privacy page is not indexed while its text is a placeholder", async ({ page }) => {
   await page.goto("/ro/confidentialitate/");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/ro\/confidentialitate\/$/);
 });
 ```
 - [ ] **Step 8: Verify** —
@@ -4146,6 +4173,10 @@ When a custom domain is connected, rebuild with `NEXT_PUBLIC_SITE_URL=https://<d
 - Cloudflare dashboard → the site's zone → Security → WAF → Rate limiting rules: one rule on path `/api/request`, e.g. 5 requests per 10 minutes per IP, action Block (the free plan includes one rule). The function already refuses other websites (403), non-JSON posts (415) and bodies over 8 KB (413), and has a honeypot; the rate limit covers scripts that post directly.
 - Real privacy policy text (Moldova Law 133/2011 on personal data): the form now says "Trimițând cererea, ești de acord cu Politica de confidențialitate" with a link, but the page text is still `[PLACEHOLDER]`.
 - Optional if spam appears: Cloudflare Turnstile (free) on the form.
+- Site address: set `NEXT_PUBLIC_SITE_URL` in the Cloudflare Pages build settings to the real address (the project's actual `*.pages.dev` subdomain, later the custom domain). It is baked in at build time and drives canonical, hreflang, og:url, sitemap and JSON-LD; the code falls back to `https://autovit.pages.dev`, which may not be ours. Rebuild after adding a custom domain.
+- Once a custom domain exists: redirect the `*.pages.dev` address to it (Cloudflare Bulk Redirects), so search engines see one site.
+- After deploy: check the share preview with the Facebook Sharing Debugger and the business data with Google's Rich Results Test, on the live URL.
+- Real delivery times per country from Vitalie (the "Cum lucrăm" steps are descriptive until then).
 
 ## Open questions for the owner (do not block Phase 1)
 
