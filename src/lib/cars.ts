@@ -13,13 +13,23 @@ export type Car = {
 
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
 
+/**
+ * Validates content/cars.json. Runs at build time, so a mistake fails `npm run build` with a message
+ * the owner can act on, e.g. `cars.json: car 2 (id "bmw-x5") has an invalid origin`.
+ */
 export function parseCars(data: unknown): Car[] {
-  if (!Array.isArray(data)) throw new Error("cars.json must be an array");
+  if (!Array.isArray(data)) throw new Error("cars.json must be an array: [ { ... }, { ... } ]");
+  if (data.length === 0) throw new Error("cars.json must contain at least one car");
   const ids = new Set<string>();
   return data.map((raw, i) => {
+    const n = i + 1;
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+      throw new Error(`cars.json: car ${n} is not an object`);
+    }
     const c = raw as Record<string, unknown>;
-    const fail = (field: string) => {
-      throw new Error(`cars.json: car ${i} has an invalid ${field}`);
+    const label = isText(c.id) ? `car ${n} (id "${c.id}")` : `car ${n}`;
+    const fail = (field: string): never => {
+      throw new Error(`cars.json: ${label} has an invalid ${field}`);
     };
     if (!isText(c.id)) fail("id");
     if (ids.has(c.id as string)) throw new Error(`cars.json: duplicate id "${c.id}"`);
@@ -30,7 +40,7 @@ export function parseCars(data: unknown): Car[] {
     if (c.status !== "available" && c.status !== "delivered") fail("status");
     if (!isText(c.image) || !(c.image as string).startsWith("/")) fail("image");
     const alt = c.imageAlt as Record<string, unknown> | undefined;
-    if (!alt || !isText(alt.ro) || !isText(alt.ru)) fail("imageAlt");
+    if (!alt || typeof alt !== "object" || !isText(alt.ro) || !isText(alt.ru)) fail("imageAlt");
     return c as unknown as Car;
   });
 }

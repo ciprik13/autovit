@@ -1191,7 +1191,7 @@ export function Logo({ className = "", label = "Auto VIT" }: { className?: strin
 import { usePathname } from "next/navigation";
 import { locales, switchLocaleHref, type Locale } from "@/lib/locale";
 
-// Each language named in itself, so a screen reader announces "Русский", not "R U".
+// Each language named in itself, so a screen reader announces "RU Русский", not just "R U".
 const NAMES: Record<Locale, string> = { ro: "Română", ru: "Русский" };
 
 export function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
@@ -1217,10 +1217,11 @@ export function LanguageSwitch({ locale, label }: { locale: Locale; label: strin
               href={switchLocaleHref(pathname, l)}
               hrefLang={l}
               lang={l}
-              aria-label={NAMES[l]}
               className="glow rounded px-2 py-2 text-silver transition-colors hover:text-white"
             >
+              {/* Visible "RU" stays part of the name (voice control: "click RU"); the full name is added for screen readers. */}
               {l.toUpperCase()}
+              <span className="sr-only"> {NAMES[l]}</span>
             </a>
           )}
         </span>
@@ -1829,13 +1830,28 @@ describe("parseCars", () => {
     expect(parseCars([good])[0].model).toBe("Toyota RAV4");
   });
   it("rejects an unknown origin", () => {
-    expect(() => parseCars([{ ...good, origin: "japan" }])).toThrow(/car 0.*origin/);
+    expect(() => parseCars([{ ...good, origin: "japan" }])).toThrow(/car 1 \(id "a"\).*origin/);
   });
   it("rejects a missing alt text", () => {
-    expect(() => parseCars([{ ...good, imageAlt: { ro: "x" } }])).toThrow(/car 0.*imageAlt/);
+    expect(() => parseCars([{ ...good, imageAlt: { ro: "x" } }])).toThrow(/car 1 \(id "a"\).*imageAlt/);
   });
   it("rejects a non-array", () => {
     expect(() => parseCars({})).toThrow(/array/);
+  });
+  it("names the position from 1 for the second car", () => {
+    expect(() => parseCars([good, { ...good, id: "b", year: 1800 }])).toThrow(/car 2 \(id "b"\).*year/);
+  });
+  it("rejects an entry that is not an object", () => {
+    expect(() => parseCars([null])).toThrow(/car 1 is not an object/);
+  });
+  it("rejects an empty list", () => {
+    expect(() => parseCars([])).toThrow(/at least one car/);
+  });
+  it("rejects whitespace-only text", () => {
+    expect(() => parseCars([{ ...good, model: "   " }])).toThrow(/model/);
+  });
+  it("rejects an image path that is not absolute", () => {
+    expect(() => parseCars([{ ...good, image: "cars/a.webp" }])).toThrow(/image/);
   });
   it("rejects duplicate ids", () => {
     expect(() => parseCars([good, good])).toThrow(/duplicate id/);
@@ -1860,13 +1876,23 @@ export type Car = {
 
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
 
+/**
+ * Validates content/cars.json. Runs at build time, so a mistake fails `npm run build` with a message
+ * the owner can act on, e.g. `cars.json: car 2 (id "bmw-x5") has an invalid origin`.
+ */
 export function parseCars(data: unknown): Car[] {
-  if (!Array.isArray(data)) throw new Error("cars.json must be an array");
+  if (!Array.isArray(data)) throw new Error("cars.json must be an array: [ { ... }, { ... } ]");
+  if (data.length === 0) throw new Error("cars.json must contain at least one car");
   const ids = new Set<string>();
   return data.map((raw, i) => {
+    const n = i + 1;
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+      throw new Error(`cars.json: car ${n} is not an object`);
+    }
     const c = raw as Record<string, unknown>;
-    const fail = (field: string) => {
-      throw new Error(`cars.json: car ${i} has an invalid ${field}`);
+    const label = isText(c.id) ? `car ${n} (id "${c.id}")` : `car ${n}`;
+    const fail = (field: string): never => {
+      throw new Error(`cars.json: ${label} has an invalid ${field}`);
     };
     if (!isText(c.id)) fail("id");
     if (ids.has(c.id as string)) throw new Error(`cars.json: duplicate id "${c.id}"`);
@@ -1877,7 +1903,7 @@ export function parseCars(data: unknown): Car[] {
     if (c.status !== "available" && c.status !== "delivered") fail("status");
     if (!isText(c.image) || !(c.image as string).startsWith("/")) fail("image");
     const alt = c.imageAlt as Record<string, unknown> | undefined;
-    if (!alt || !isText(alt.ro) || !isText(alt.ru)) fail("imageAlt");
+    if (!alt || typeof alt !== "object" || !isText(alt.ro) || !isText(alt.ru)) fail("imageAlt");
     return c as unknown as Car;
   });
 }
@@ -1898,20 +1924,23 @@ Section ids used by the nav: `import`, `how`, `cars`, (why has no nav link: `why
 import type { ReactNode } from "react";
 
 /**
- * The page's section layout (docs/design.md §4): on desktop, heading + action in the left 5/12
- * (optionally sticky), content in the right 7/12. On mobile: heading, content, then the action.
- * The left wrapper is `display: contents` on mobile, so its heading and action become separate
- * grid items that `order` can place around the content, without rendering anything twice.
+ * The page's section layout (docs/design.md §4).
+ * DOM order = reading and Tab order on every screen: heading (+ intro) → content → action.
+ * Mobile: one column in that order, so every section ends in its action.
+ * Desktop: heading block in the left 5/12 (sticky while the content scrolls, if `sticky`),
+ * content in the right 7/12, action at the bottom of the left column, level with the end of the content.
  */
 export function SplitSection({
   id,
   title,
+  intro,
   action,
   sticky = false,
   children,
 }: {
   id: string;
   title: string;
+  intro?: ReactNode;
   action?: ReactNode;
   sticky?: boolean;
   children: ReactNode;
@@ -1920,15 +1949,19 @@ export function SplitSection({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="mx-auto grid max-w-[1200px] gap-y-8 px-5 py-20 md:px-8 lg:grid-cols-12 lg:gap-x-6 lg:gap-y-0 lg:py-32 xl:px-10"
+      className="mx-auto grid max-w-[1200px] gap-y-8 px-5 py-16 md:px-8 lg:grid-cols-12 lg:grid-rows-[auto_1fr_auto] lg:gap-x-6 lg:gap-y-0 lg:py-20 xl:px-10"
     >
-      <div className={`contents lg:col-span-5 lg:block ${sticky ? "lg:sticky lg:top-28 lg:self-start" : ""}`}>
-        <h2 id={`${id}-title`} className="order-1 max-w-[18ch] text-balance font-heading text-[1.75rem] font-semibold leading-[1.15] tracking-[0.01em] text-silver-light lg:text-[2.625rem]">
+      <div className={`lg:col-span-5 lg:row-span-2 lg:row-start-1 lg:self-start ${sticky ? "lg:sticky lg:top-28" : ""}`}>
+        <h2
+          id={`${id}-title`}
+          className="max-w-[18ch] text-balance font-heading text-[1.75rem] font-semibold leading-[1.15] tracking-[0.01em] text-silver-light lg:text-[2.625rem]"
+        >
           {title}
         </h2>
-        {action && <div className="order-3 lg:mt-10">{action}</div>}
+        {intro && <div className="mt-4 max-w-[40ch] text-silver lg:mt-6">{intro}</div>}
       </div>
-      <div className="order-2 lg:col-span-7">{children}</div>
+      <div className="lg:col-span-7 lg:col-start-6 lg:row-span-3 lg:row-start-1">{children}</div>
+      {action && <div className="lg:col-span-5 lg:col-start-1 lg:row-start-3 lg:self-end lg:pt-8">{action}</div>}
     </section>
   );
 }
@@ -1950,14 +1983,14 @@ export function ImportCountries({ t }: { t: Dictionary }) {
         </a>
       }
     >
-      <ul>
+      <ul role="list">
         {t.import.countries.map((c) => (
           <li key={c.id} className="py-6 first:pt-0 lg:py-8">
             <div className="flex items-center gap-6">
-              <h3 className="font-heading text-[1.1875rem] font-semibold lg:text-[1.375rem]">{c.name}</h3>
+              <h3 className="font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem]">{c.name}</h3>
               <span aria-hidden="true" className="h-px flex-1 bg-steel" />
             </div>
-            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg">{c.text}</p>
+            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg lg:leading-[1.6]">{c.text}</p>
           </li>
         ))}
       </ul>
@@ -1983,7 +2016,7 @@ export function HowItWorks({ t }: { t: Dictionary }) {
         </a>
       }
     >
-      <ol>
+      <ol role="list">
         {t.how.steps.map((s, i) => (
           <li
             key={s.title}
@@ -1999,8 +2032,8 @@ export function HowItWorks({ t }: { t: Dictionary }) {
               <span className="sr-only">{i + 1}. </span>
               {s.title}
             </h3>
-            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg">{s.text}</p>
-            <p className="mt-1 text-sm text-silver lg:text-[0.9375rem]">{s.time}</p>
+            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg lg:leading-[1.6]">{s.text}</p>
+            <p className="mt-1 text-sm leading-normal text-silver lg:text-[0.9375rem]">{s.time}</p>
           </li>
         ))}
       </ol>
@@ -2010,6 +2043,8 @@ export function HowItWorks({ t }: { t: Dictionary }) {
 ```
 - [ ] **Step 3: `Cars.tsx`**
 ```tsx
+import { existsSync } from "node:fs";
+import path from "node:path";
 import data from "../../content/cars.json";
 import { parseCars } from "@/lib/cars";
 import type { Dictionary } from "@/lib/i18n";
@@ -2017,35 +2052,39 @@ import type { Locale } from "@/lib/locale";
 
 // Validated at build time: a broken edit to content/cars.json fails `npm run build` with the car and field.
 const cars = parseCars(data);
+for (const car of cars) {
+  // The owner's most likely mistake: a photo path that does not exist in public/.
+  if (!existsSync(path.join(process.cwd(), "public", car.image))) {
+    throw new Error(`cars.json: car "${car.id}" points to ${car.image}, but public${car.image} does not exist`);
+  }
+}
 
 /** The only cards on the page, because cars are objects. Horizontal scroll on mobile, 3 columns on desktop. */
 export function Cars({ t, locale }: { t: Dictionary; locale: Locale }) {
   return (
-    <section id="cars" aria-labelledby="cars-title" className="mx-auto max-w-[1200px] py-20 lg:px-10 lg:py-32">
+    <section id="cars" aria-labelledby="cars-title" className="mx-auto max-w-[1200px] py-16 lg:px-8 lg:py-20 xl:px-10">
       <h2
         id="cars-title"
-        className="max-w-[18ch] px-5 font-heading text-[1.75rem] font-semibold leading-[1.15] tracking-[0.01em] text-silver-light md:px-8 lg:px-0 lg:text-[2.625rem]"
+        className="max-w-[18ch] text-balance px-5 font-heading text-[1.75rem] font-semibold leading-[1.15] tracking-[0.01em] text-silver-light md:px-8 lg:px-0 lg:text-[2.625rem]"
       >
         {t.cars.title}
       </h2>
-      <ul className="relative mt-8 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 md:scroll-px-8 md:px-8 lg:mt-12 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
+      <ul role="list" className="relative mt-8 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 md:scroll-px-8 md:px-8 lg:mt-12 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
         {cars.map((car) => (
           <li key={car.id} className="w-[min(80vw,320px)] shrink-0 snap-start lg:w-auto">
-            <article className="flex h-full flex-col rounded-xl bg-graphite p-4 lg:p-5">
-              <div className="rounded-lg bg-black/40">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={car.image}
-                  alt={car.imageAlt[locale]}
-                  width={640}
-                  height={400}
-                  loading="lazy"
-                  className="aspect-[16/10] w-full object-contain p-6"
-                />
-              </div>
-              <p className="mt-4 text-sm text-headlight">{t.cars.status[car.status]}</p>
-              <h3 className="mt-1 font-heading text-[1.1875rem] font-semibold leading-[1.3]">{car.model}</h3>
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 text-sm">
+            <article className="glow-card relative flex h-full flex-col rounded-xl bg-graphite p-4 lg:p-5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={car.image}
+                alt={car.imageAlt[locale]}
+                width={640}
+                height={400}
+                loading="lazy"
+                className="aspect-[16/10] w-full object-contain p-6"
+              />
+              <p className="mt-4 text-sm leading-normal text-headlight">{t.cars.status[car.status]}</p>
+              <h3 className="mt-1 font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem]">{car.model}</h3>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 text-sm leading-normal">
                 <div>
                   <dt className="text-silver">{t.cars.year}</dt>
                   <dd className="mt-0.5 text-white">{car.year}</dd>
@@ -2056,13 +2095,16 @@ export function Cars({ t, locale }: { t: Dictionary; locale: Locale }) {
                 </div>
               </dl>
               <p className="mt-4 font-semibold">{t.cars.priceOnRequest}</p>
-              <a
-                href="#cerere"
-                className="glow mt-auto self-start rounded pt-3 text-sm text-headlight underline underline-offset-4"
-              >
-                {t.cars.askAbout}
-                <span className="sr-only">: {car.model}</span>
-              </a>
+              <p className="mt-auto pt-3 text-sm leading-normal">
+                {/* Stretched link: its ::after covers the whole card, so the card is the target and its edge lights up. */}
+                <a
+                  href="#cerere"
+                  className="text-headlight underline underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl"
+                >
+                  {t.cars.askAbout}
+                  <span className="sr-only">: {car.model}</span>
+                </a>
+              </p>
             </article>
           </li>
         ))}
@@ -2089,11 +2131,11 @@ export function WhyUs({ t }: { t: Dictionary }) {
         </a>
       }
     >
-      <ul className="grid gap-x-10 gap-y-10 md:grid-cols-2">
+      <ul role="list" className="grid gap-x-12 gap-y-12 md:grid-cols-2">
         {t.why.points.map((p) => (
           <li key={p.title}>
             <h3 className="font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem]">{p.title}</h3>
-            <p className="mt-2 max-w-[45ch] text-silver lg:text-lg">{p.text}</p>
+            <p className="mt-2 max-w-[45ch] text-silver lg:text-lg lg:leading-[1.6]">{p.text}</p>
           </li>
         ))}
       </ul>
@@ -2129,20 +2171,50 @@ test("one card per car in content/cars.json", async ({ page }) => {
   await expect(first.getByRole("link", { name: /Întreabă de această mașină/ })).toHaveAttribute("href", "#cerere");
 });
 
-test("every content section ends in an action", async ({ page }) => {
-  await page.goto("/ro/");
-  for (const id of ["import", "how", "why"]) {
-    const action = page.locator(`#${id}`).getByRole("link", { name: /Cere o ofertă|Sună acum/ });
-    await expect(action, `#${id} has no action`).toHaveCount(1);
+test("every content section ends in its action, visually and in Tab order", async ({ page }) => {
+  for (const [width, height] of [
+    [360, 780],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/ro/");
+    for (const id of ["import", "how", "why"]) {
+      const section = page.locator(`#${id}`);
+      const action = section.getByRole("link", { name: /Cere o ofertă|Sună acum/ });
+      await expect(action, `#${id} has no action`).toHaveCount(1);
+      // last in the DOM (= Tab order)
+      const isLast = await action.evaluate((a, sec) => {
+        const all = [...sec!.querySelectorAll("a, button, h2, h3, li")];
+        return all.every((el) => el === a || el.contains(a) || !(a.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+      }, await section.elementHandle());
+      expect(isLast, `#${id}: action is not last in the DOM`).toBe(true);
+      // and its bottom edge is the lowest point of the section's content
+      const items = await section.locator("li").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom + window.scrollY));
+      const actionBox = await action.evaluate((a) => a.getBoundingClientRect().bottom + window.scrollY);
+      expect(actionBox, `#${id} @${width}: action is above the content's end`).toBeGreaterThanOrEqual(Math.max(...items) - 1);
+    }
   }
 });
 
-test("on mobile the action comes after the content", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
+test("section headings share one left edge", async ({ page }) => {
+  for (const [width, height] of [
+    [1024, 768],
+    [1280, 800],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/ro/");
+    const lefts = await page.locator("main h2").evaluateAll((hs) => hs.map((h) => Math.round(h.getBoundingClientRect().left)));
+    expect(new Set(lefts).size, `@${width}: ${lefts.join(", ")}`).toBe(1);
+  }
+});
+
+test("a car card lights up when its link has keyboard focus", async ({ page }) => {
   await page.goto("/ro/");
-  const lastRow = await page.locator("#import li").last().boundingBox();
-  const action = await page.locator("#import").getByRole("link", { name: "Cere o ofertă" }).boundingBox();
-  expect(action!.y).toBeGreaterThan(lastRow!.y);
+  const card = page.locator("#cars article").first();
+  await expect(card).toHaveCSS("box-shadow", "none");
+  await card.getByRole("link").focus();
+  await expect(card).toHaveCSS("box-shadow", /169, 212, 255/);
 });
 ```
 `tests/e2e/layout.spec.ts`:
@@ -2468,6 +2540,8 @@ Expected: first → `{"ok":true}` and a message arrives in Telegram; second → 
 ### Task 16: Request form component
 
 **Files:** Create: `src/components/RequestForm.tsx`, `tests/e2e/form.spec.ts`. Modify: `src/app/[locale]/page.tsx` (after `<WhyUs>`).
+
+**Before writing this task's code (Phase 4 review):** build the section with `SplitSection` (`id="cerere"`, `intro` = `form.lead` + the "Preferi să vorbești?" phone/messenger block from design.md §8, content = the form on a graphite panel) and the §3 type scale; the code below shows the form logic, its outer `<section>`/heading markup is replaced by `SplitSection`. Same for Task 17: `Faq` and `Contact` use `SplitSection`, FAQ gets a "Cere o ofertă" action (§7).
 
 **Interfaces:** `RequestForm({ t: Dictionary; locale: Locale })` (client). Uses `validateRequest` on submit (same rules as the server), shows errors under each field with `aria-invalid` + `aria-describedby`, moves focus to the first invalid field, shows a status message in an `aria-live="polite"` region.
 
@@ -3190,7 +3264,7 @@ Paste the JSON-LD into https://validator.schema.org/ — Expected: AutoDealer, n
 
 **Files:** Create: `tests/e2e/a11y.spec.ts`, `tests/e2e/keyboard.spec.ts`, `docs/qa.md`, `docs/lighthouse/*`.
 
-- [ ] **Step 1: axe test** `tests/e2e/a11y.spec.ts`
+- [ ] **Step 1: axe test** `tests/e2e/a11y.spec.ts` (already added in Phase 4 as a guard; extend it with `/ro/confidentialitate/`)
 ```ts
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";

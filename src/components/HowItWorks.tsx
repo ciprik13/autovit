@@ -14,7 +14,7 @@ export function HowItWorks({ t }: { t: Dictionary }) {
         </a>
       }
     >
-      <ol>
+      <ol role="list">
         {t.how.steps.map((s, i) => (
           <li
             key={s.title}
@@ -30,8 +30,8 @@ export function HowItWorks({ t }: { t: Dictionary }) {
               <span className="sr-only">{i + 1}. </span>
               {s.title}
             </h3>
-            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg">{s.text}</p>
-            <p className="mt-1 text-sm text-silver lg:text-[0.9375rem]">{s.time}</p>
+            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg lg:leading-[1.6]">{s.text}</p>
+            <p className="mt-1 text-sm leading-normal text-silver lg:text-[0.9375rem]">{s.time}</p>
           </li>
         ))}
       </ol>

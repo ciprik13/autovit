@@ -78,10 +78,11 @@ Rules:
 
 - Base unit 4 px. Spacing steps: 4, 8, 12, 16, 24, 32, 48, 64, 96, 128.
 - Container: `max-width: 1200px`, side padding 20 px (≤ 767), 32 px (768–1279), 40 px (≥ 1280).
-- Section rhythm: 80 px top/bottom on mobile, 128 px on desktop. Heading → content gap 32/48 px.
-- Desktop grid: 12 columns, 24 px gutter. Most sections use a **5 / 7 split**: heading and short intro in the left 5 columns (sticky while the right side scrolls, where the right side is taller), content in the right 7. This asymmetry, not boxes, is what separates the page from the template grids.
+- Section rhythm: 64 px top/bottom on mobile, 80 px on desktop (128 / 160 px between two sections). Changed in Phase 4: 128 px each side left ~256 px of empty black between sections and made them read as floating. Heading → content gap 32 px on mobile.
+- Desktop grid: 12 columns, 24 px gutter. Most sections use a **5 / 7 split** (`SplitSection`): heading and short intro in the left 5 columns (sticky while the right side scrolls, where the right side is taller), content in the right 7, and the section's action at the **bottom** of the left column, level with the end of the content. This asymmetry, not boxes, is what separates the page from the template grids.
+- Reading and Tab order is the same on every screen: heading → content → action. On mobile that is also the visual order, so every section ends in its action. (Phase 4 first put the action under the heading on desktop and moved it after the content on mobile with CSS `order`; keyboard users then reached the action before content drawn above it.)
 - Alignment: everything left-aligned. Nothing centred except the logo inside the video.
-- Radii by hierarchy: inputs and buttons 6 px; panels and car cards 12 px; nothing else is rounded.
+- Radii by hierarchy: inputs and buttons 6 px; panels and car cards 12 px; nothing else is rounded (car photos sit straight on the card's graphite).
 - Breakpoints tested: 360, 768, 1024, 1440. Layout switches to the desktop grid at 1024.
 - Header height: 64 px (mobile), 80 px (desktop). Logo height 40 / 52 px (`logo-dark.svg`, ratio 1.755:1).
 
@@ -146,10 +147,10 @@ A keeps the video sharp (shown at ≤ 380 px wide from a 720 px source), puts th
 │ DE UNDE ADUCEM  (5/7 split)                                                    │
 │   De unde aducem          │ SUA ─────────────────────────────────────────────  │
 │                           │ Licitații și dealeri; modele populare.             │
-│   (Cere o ofertă)         │ Europa ──────────────────────────────────────────  │
+│                           │ Europa ──────────────────────────────────────────  │
 │                           │ ...                                                │
 │                           │ Coreea de Sud ───────────────────────────────────  │
-│                           │ China ───────────────────────────────────────────  │
+│   (Cere o ofertă)         │ China ───────────────────────────────────────────  │  ← action level with the last row
 ├────────────────────────────────────────────────────────────────────────────────┤
 │ CUM LUCRĂM  (5/7 split, left column sticky)                                    │
 │   Cum lucrăm              │  ①─ Cererea și bugetul          [termen]           │
@@ -293,7 +294,7 @@ On mobile the header's red "Sună acum" is hidden (no room) and lives in the men
 - **Hero:** see §5–6. On mobile the H1 sits on the video's own black lower third (the poster is pure black below the tagline), so there is no gradient scrim and no box behind the text.
 - **De unde aducem:** four rows, not four cards. Country name in H3 Montserrat, a steel hairline running to the right edge, one line of description under it. Reads like a route list.
 - **Cum lucrăm:** the only numbered element. A vertical steel line with six numbered stops; the number is drawn as an ice-blue ring (light) on black. Each step: title, one sentence, timeline in silver small text. Left column sticky on desktop.
-- **Mașini:** the only cards, because cars are objects. Photo on graphite (until real photos exist, the logo's car silhouette in silver, centred, so the placeholder is honest). Status in headlight text, model H3, year and origin as a two-item `dl`, "Preț la cerere" in white 600. Hover/focus: the card edge lights up.
+- **Mașini:** the only cards, because cars are objects. Photo on graphite (until real photos exist, the logo's car silhouette in silver, centred, so the placeholder is honest). Status in headlight text, model H3, year and origin as a two-item `dl`, "Preț la cerere" in white 600. The whole card is one link (stretched link: the "Întreabă de această mașină" link's `::after` covers the card); hover/focus lights up the card edge, not the small link.
 - **De ce Auto VIT:** four short points as plain text in a 2×2 grid, no icons, no boxes. Red "Sună acum" under the heading on the left.
 - **Cerere:** the conversion block. Form on one graphite panel; next to it (desktop) or under it (mobile) the alternative for people who would rather talk: phone and three messenger buttons. The two halves answer the same question two ways.
 - **Întrebări:** native `<details>`, hairline between items, `+` in headlight turns into `×` when open.

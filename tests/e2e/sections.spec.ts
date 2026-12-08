@@ -23,18 +23,48 @@ test("one card per car in content/cars.json", async ({ page }) => {
   await expect(first.getByRole("link", { name: /Întreabă de această mașină/ })).toHaveAttribute("href", "#cerere");
 });
 
-test("every content section ends in an action", async ({ page }) => {
-  await page.goto("/ro/");
-  for (const id of ["import", "how", "why"]) {
-    const action = page.locator(`#${id}`).getByRole("link", { name: /Cere o ofertă|Sună acum/ });
-    await expect(action, `#${id} has no action`).toHaveCount(1);
+test("every content section ends in its action, visually and in Tab order", async ({ page }) => {
+  for (const [width, height] of [
+    [360, 780],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/ro/");
+    for (const id of ["import", "how", "why"]) {
+      const section = page.locator(`#${id}`);
+      const action = section.getByRole("link", { name: /Cere o ofertă|Sună acum/ });
+      await expect(action, `#${id} has no action`).toHaveCount(1);
+      // last in the DOM (= Tab order)
+      const isLast = await action.evaluate((a, sec) => {
+        const all = [...sec!.querySelectorAll("a, button, h2, h3, li")];
+        return all.every((el) => el === a || el.contains(a) || !(a.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+      }, await section.elementHandle());
+      expect(isLast, `#${id}: action is not last in the DOM`).toBe(true);
+      // and its bottom edge is the lowest point of the section's content
+      const items = await section.locator("li").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom + window.scrollY));
+      const actionBox = await action.evaluate((a) => a.getBoundingClientRect().bottom + window.scrollY);
+      expect(actionBox, `#${id} @${width}: action is above the content's end`).toBeGreaterThanOrEqual(Math.max(...items) - 1);
+    }
   }
 });
 
-test("on mobile the action comes after the content", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
+test("section headings share one left edge", async ({ page }) => {
+  for (const [width, height] of [
+    [1024, 768],
+    [1280, 800],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/ro/");
+    const lefts = await page.locator("main h2").evaluateAll((hs) => hs.map((h) => Math.round(h.getBoundingClientRect().left)));
+    expect(new Set(lefts).size, `@${width}: ${lefts.join(", ")}`).toBe(1);
+  }
+});
+
+test("a car card lights up when its link has keyboard focus", async ({ page }) => {
   await page.goto("/ro/");
-  const lastRow = await page.locator("#import li").last().boundingBox();
-  const action = await page.locator("#import").getByRole("link", { name: "Cere o ofertă" }).boundingBox();
-  expect(action!.y).toBeGreaterThan(lastRow!.y);
+  const card = page.locator("#cars article").first();
+  await expect(card).toHaveCSS("box-shadow", "none");
+  await card.getByRole("link").focus();
+  await expect(card).toHaveCSS("box-shadow", /169, 212, 255/);
 });

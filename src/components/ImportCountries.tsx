@@ -13,14 +13,14 @@ export function ImportCountries({ t }: { t: Dictionary }) {
         </a>
       }
     >
-      <ul>
+      <ul role="list">
         {t.import.countries.map((c) => (
           <li key={c.id} className="py-6 first:pt-0 lg:py-8">
             <div className="flex items-center gap-6">
-              <h3 className="font-heading text-[1.1875rem] font-semibold lg:text-[1.375rem]">{c.name}</h3>
+              <h3 className="font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem]">{c.name}</h3>
               <span aria-hidden="true" className="h-px flex-1 bg-steel" />
             </div>
-            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg">{c.text}</p>
+            <p className="mt-2 max-w-[60ch] text-silver lg:text-lg lg:leading-[1.6]">{c.text}</p>
           </li>
         ))}
       </ul>

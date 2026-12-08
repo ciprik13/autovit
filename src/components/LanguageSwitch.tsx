@@ -2,7 +2,7 @@
 import { usePathname } from "next/navigation";
 import { locales, switchLocaleHref, type Locale } from "@/lib/locale";
 
-// Each language named in itself, so a screen reader announces "Русский", not "R U".
+// Each language named in itself, so a screen reader announces "RU Русский", not just "R U".
 const NAMES: Record<Locale, string> = { ro: "Română", ru: "Русский" };
 
 export function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
@@ -28,10 +28,11 @@ export function LanguageSwitch({ locale, label }: { locale: Locale; label: strin
               href={switchLocaleHref(pathname, l)}
               hrefLang={l}
               lang={l}
-              aria-label={NAMES[l]}
               className="glow rounded px-2 py-2 text-silver transition-colors hover:text-white"
             >
+              {/* Visible "RU" stays part of the name (voice control: "click RU"); the full name is added for screen readers. */}
               {l.toUpperCase()}
+              <span className="sr-only"> {NAMES[l]}</span>
             </a>
           )}
         </span>

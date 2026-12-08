@@ -14,11 +14,11 @@ export function WhyUs({ t }: { t: Dictionary }) {
         </a>
       }
     >
-      <ul className="grid gap-x-10 gap-y-10 md:grid-cols-2">
+      <ul role="list" className="grid gap-x-12 gap-y-12 md:grid-cols-2">
         {t.why.points.map((p) => (
           <li key={p.title}>
             <h3 className="font-heading text-[1.1875rem] font-semibold leading-[1.3] lg:text-[1.375rem]">{p.title}</h3>
-            <p className="mt-2 max-w-[45ch] text-silver lg:text-lg">{p.text}</p>
+            <p className="mt-2 max-w-[45ch] text-silver lg:text-lg lg:leading-[1.6]">{p.text}</p>
           </li>
         ))}
       </ul>

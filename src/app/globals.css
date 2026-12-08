@@ -156,3 +156,23 @@ html {
   92% { opacity: 0.85; }
   100% { opacity: 1; }
 }
+
+/* A card whose whole surface is one link ("stretched link"): the card edge lights up, not the small link. */
+@layer components {
+  .glow-card:has(:focus-visible) {
+    box-shadow:
+      0 0 0 1px var(--color-headlight),
+      0 0 24px rgb(169 212 255 / 0.35);
+    outline: 2px solid transparent;
+  }
+  @media (hover: hover) {
+    .glow-card:hover {
+      box-shadow:
+        0 0 0 1px var(--color-headlight),
+        0 0 24px rgb(169 212 255 / 0.35);
+    }
+  }
+  .glow-card {
+    transition: box-shadow 150ms ease-out;
+  }
+}
