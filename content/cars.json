@@ -160,5 +160,137 @@
       "ro": "Mercedes-Benz GLC 300 AMG, 2021",
       "ru": "Mercedes-Benz GLC 300 AMG, 2021"
     }
+  },
+  {
+    "id": "audi-a8-2019",
+    "model": "Audi A8",
+    "year": 2019,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 157000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 34000,
+    "image": "/cars/audi-a8-2019.webp",
+    "imageAlt": {
+      "ro": "Audi A8, 2019",
+      "ru": "Audi A8, 2019"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7716960844109696274"
+  },
+  {
+    "id": "bmw-x4-m40i-2021",
+    "model": "BMW X4 Sports Activity Coupe M40i",
+    "year": 2021,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 128000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 32000,
+    "image": "/cars/bmw-x4-m40i-2021.webp",
+    "imageAlt": {
+      "ro": "BMW X4 Sports Activity Coupe M40i, 2021",
+      "ru": "BMW X4 Sports Activity Coupe M40i, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7716956586299673864"
+  },
+  {
+    "id": "land-rover-range-rover-sport-2020",
+    "model": "Land Rover Range Rover Sport HSE",
+    "year": 2020,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 160000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 29000,
+    "image": "/cars/land-rover-range-rover-sport-2020.webp",
+    "imageAlt": {
+      "ro": "Land Rover Range Rover Sport HSE, 2020",
+      "ru": "Land Rover Range Rover Sport HSE, 2020"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7716946813420391698"
+  },
+  {
+    "id": "audi-a7-2020",
+    "model": "Audi A7 Prestige",
+    "year": 2020,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 128000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 35000,
+    "image": "/cars/audi-a7-2020.webp",
+    "imageAlt": {
+      "ro": "Audi A7 Prestige, 2020",
+      "ru": "Audi A7 Prestige, 2020"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7716913107578178834"
+  },
+  {
+    "id": "bmw-x5-45e-2020",
+    "model": "BMW X5 45e AWD",
+    "year": 2020,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 116000,
+    "engine": {
+      "ro": "3.0 plug-in hybrid, benzină",
+      "ru": "3.0 подключаемый гибрид, бензин"
+    },
+    "priceEur": 27000,
+    "image": "/cars/bmw-x5-45e-2020.webp",
+    "imageAlt": {
+      "ro": "BMW X5 45e AWD, 2020",
+      "ru": "BMW X5 45e AWD, 2020"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7717271631265139975"
+  },
+  {
+    "id": "bmw-545e-2021",
+    "model": "BMW 545e",
+    "year": 2021,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 70000,
+    "engine": {
+      "ro": "3.0 plug-in hybrid, benzină",
+      "ru": "3.0 подключаемый гибрид, бензин"
+    },
+    "priceEur": 34000,
+    "image": "/cars/bmw-545e-2021.webp",
+    "imageAlt": {
+      "ro": "BMW 545e, 2021",
+      "ru": "BMW 545e, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7717030395379944722"
+  },
+  {
+    "id": "bmw-x5-40d-2024",
+    "model": "BMW X5 40d AWD",
+    "year": 2024,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 47925,
+    "engine": {
+      "ro": "3.0 diesel",
+      "ru": "3.0 дизель"
+    },
+    "priceEur": 73000,
+    "image": "/cars/bmw-x5-40d-2024.webp",
+    "imageAlt": {
+      "ro": "BMW X5 40d AWD, 2024",
+      "ru": "BMW X5 40d AWD, 2024"
+    }
   }
 ]
