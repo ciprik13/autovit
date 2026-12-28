@@ -106,7 +106,21 @@
     "askAbout": "Întreabă de această mașină",
     "mileage": "Rulaj",
     "engine": "Motor",
-    "priceEstimate": "Preț estimativ, la cheie în Moldova"
+    "priceEstimate": "Preț estimativ, la cheie în Moldova",
+    "groups": {
+      "usa": "Din SUA",
+      "europe": "Din Europa",
+      "korea": "Din Coreea de Sud",
+      "china": "Din China"
+    },
+    "count": {
+      "one": "mașină",
+      "few": "mașini",
+      "many": "de mașini",
+      "other": "de mașini"
+    },
+    "prev": "Mașinile anterioare",
+    "next": "Mașinile următoare"
   },
   "countryNames": {
     "usa": "SUA",
