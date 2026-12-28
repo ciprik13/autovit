@@ -58,7 +58,7 @@ test("one card per car in content/cars.json", async ({ page }) => {
   await page.goto("/ro/");
   await expect(page.locator("#cars article")).toHaveCount(cars.length);
   const first = page.locator("#cars article").first();
-  await expect(first.getByRole("heading", { level: 3 })).toHaveText(cars[0].model);
+  await expect(first.getByRole("heading", { level: 4 })).toHaveText(cars[0].model);
   await expect(first.getByText("Exemplu de ofertă")).toBeVisible();
   await expect(first.getByText(/23\.800\s€/)).toBeVisible();
   await expect(first.getByText("Preț estimativ, la cheie în Moldova")).toBeVisible();
@@ -139,4 +139,21 @@ test("the home pages carry real content: no [PLACEHOLDER] left", async ({ page }
     await page.goto(`/${locale}/`);
     await expect(page.locator("body"), `/${locale}/`).not.toContainText("[PLACEHOLDER]");
   }
+});
+
+test("cars are grouped in one carousel per country, and the arrows scroll by whole cards", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ro/");
+  const origins = ["usa", "europe", "korea", "china"].filter((o) => cars.some((c) => c.origin === o));
+  await expect(page.locator("#cars ul[role=list]")).toHaveCount(origins.length);
+  const row = page.locator("#cars ul[aria-labelledby='cars-usa']");
+  await expect(row.locator("article")).toHaveCount(cars.filter((c) => c.origin === "usa").length);
+  const prev = page.getByRole("button", { name: "Mașinile anterioare: Din SUA" });
+  await expect(prev).toBeDisabled();
+  await page.getByRole("button", { name: "Mașinile următoare: Din SUA" }).click();
+  await expect(prev).toBeEnabled();
+  // The row stops with a card on its left edge.
+  await expect
+    .poll(() => row.evaluate((u) => [...u.querySelectorAll("li")].some((li) => Math.abs(li.offsetLeft - u.scrollLeft) < 2 && u.scrollLeft > 0)))
+    .toBe(true);
 });
