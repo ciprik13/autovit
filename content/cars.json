@@ -292,5 +292,480 @@
       "ro": "BMW X5 40d AWD, 2024",
       "ru": "BMW X5 40d AWD, 2024"
     }
+  },
+  {
+    "id": "porsche-cayenne-2021",
+    "model": "Porsche Cayenne",
+    "year": 2021,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 80000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 39500,
+    "image": "/cars/porsche-cayenne-2021.webp",
+    "imageAlt": {
+      "ro": "Porsche Cayenne, 2021",
+      "ru": "Porsche Cayenne, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7724345043548458258"
+  },
+  {
+    "id": "bmw-440i-2021",
+    "model": "BMW 4 Series 440i",
+    "year": 2021,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 85789,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 30000,
+    "image": "/cars/bmw-440i-2021.webp",
+    "imageAlt": {
+      "ro": "BMW 4 Series 440i, 2021",
+      "ru": "BMW 4 Series 440i, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7723535792521415954"
+  },
+  {
+    "id": "audi-q7-2025",
+    "model": "Audi Q7 55 TFSI",
+    "year": 2025,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 2000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 44000,
+    "image": "/cars/audi-q7-2025.webp",
+    "imageAlt": {
+      "ro": "Audi Q7 55 TFSI, 2025",
+      "ru": "Audi Q7 55 TFSI, 2025"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7722911642790546696"
+  },
+  {
+    "id": "bmw-740e-2018",
+    "model": "BMW 7 Series 40e M Sport",
+    "year": 2018,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 200000,
+    "engine": {
+      "ro": "2.0 plug-in hybrid, benzină",
+      "ru": "2.0 подключаемый гибрид, бензин"
+    },
+    "priceEur": 16000,
+    "image": "/cars/bmw-740e-2018.webp",
+    "imageAlt": {
+      "ro": "BMW 7 Series 40e M Sport, 2018",
+      "ru": "BMW 7 Series 40e M Sport, 2018"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7722807705102077202"
+  },
+  {
+    "id": "bmw-x7-40i-2023",
+    "model": "BMW X7 40i",
+    "year": 2023,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 96000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 56000,
+    "image": "/cars/bmw-x7-40i-2023.webp",
+    "imageAlt": {
+      "ro": "BMW X7 40i, 2023",
+      "ru": "BMW X7 40i, 2023"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7722110677162282248"
+  },
+  {
+    "id": "land-rover-range-rover-hse-2018",
+    "model": "Land Rover Range Rover HSE",
+    "year": 2018,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 145000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 25000,
+    "image": "/cars/land-rover-range-rover-hse-2018.webp",
+    "imageAlt": {
+      "ro": "Land Rover Range Rover HSE, 2018",
+      "ru": "Land Rover Range Rover HSE, 2018"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7721014424374480135"
+  },
+  {
+    "id": "bmw-740i-2022",
+    "model": "BMW 7 Series 740i M Sport",
+    "year": 2022,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 102000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 26000,
+    "image": "/cars/bmw-740i-2022.webp",
+    "imageAlt": {
+      "ro": "BMW 7 Series 740i M Sport, 2022",
+      "ru": "BMW 7 Series 740i M Sport, 2022"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720678549941800200"
+  },
+  {
+    "id": "land-rover-range-rover-sport-2026",
+    "model": "Land Rover Range Rover Sport TDV",
+    "year": 2026,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 9972,
+    "engine": {
+      "ro": "3.0 diesel",
+      "ru": "3.0 дизель"
+    },
+    "priceEur": 86000,
+    "image": "/cars/land-rover-range-rover-sport-2026.webp",
+    "imageAlt": {
+      "ro": "Land Rover Range Rover Sport TDV, 2026",
+      "ru": "Land Rover Range Rover Sport TDV, 2026"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720607436171644167"
+  },
+  {
+    "id": "volkswagen-touareg-2021",
+    "model": "Volkswagen Touareg Elegance",
+    "year": 2021,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 71400,
+    "engine": {
+      "ro": "3.0 plug-in hybrid, benzină",
+      "ru": "3.0 подключаемый гибрид, бензин"
+    },
+    "priceEur": 42000,
+    "image": "/cars/volkswagen-touareg-2021.webp",
+    "imageAlt": {
+      "ro": "Volkswagen Touareg Elegance, 2021",
+      "ru": "Volkswagen Touareg Elegance, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720585723732135186"
+  },
+  {
+    "id": "mercedes-benz-c300e-2021",
+    "model": "Mercedes-Benz C300e AMG Line",
+    "year": 2021,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 152200,
+    "engine": {
+      "ro": "2.0 plug-in hybrid, benzină",
+      "ru": "2.0 подключаемый гибрид, бензин"
+    },
+    "priceEur": 26000,
+    "image": "/cars/mercedes-benz-c300e-2021.webp",
+    "imageAlt": {
+      "ro": "Mercedes-Benz C300e AMG Line, 2021",
+      "ru": "Mercedes-Benz C300e AMG Line, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720580863326489863"
+  },
+  {
+    "id": "mercedes-benz-sprinter-2021",
+    "model": "Mercedes-Benz Sprinter 214 CDI",
+    "year": 2021,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 86000,
+    "engine": {
+      "ro": "2.2 diesel",
+      "ru": "2.2 дизель"
+    },
+    "priceEur": 11000,
+    "image": "/cars/mercedes-benz-sprinter-2021.webp",
+    "imageAlt": {
+      "ro": "Mercedes-Benz Sprinter 214 CDI, 2021",
+      "ru": "Mercedes-Benz Sprinter 214 CDI, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720323479421193480"
+  },
+  {
+    "id": "skoda-superb-combi-2024",
+    "model": "Skoda Superb Combi L&K",
+    "year": 2024,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 80000,
+    "engine": {
+      "ro": "1.5 benzină",
+      "ru": "1.5 бензин"
+    },
+    "priceEur": 25000,
+    "image": "/cars/skoda-superb-combi-2024.webp",
+    "imageAlt": {
+      "ro": "Skoda Superb Combi L&K, 2024",
+      "ru": "Skoda Superb Combi L&K, 2024"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720313171952553234"
+  },
+  {
+    "id": "mercedes-benz-gls-350-2020",
+    "model": "Mercedes-Benz GLS 350 4MATIC",
+    "year": 2020,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 160000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 33000,
+    "image": "/cars/mercedes-benz-gls-350-2020.webp",
+    "imageAlt": {
+      "ro": "Mercedes-Benz GLS 350 4MATIC, 2020",
+      "ru": "Mercedes-Benz GLS 350 4MATIC, 2020"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720309692580318471"
+  },
+  {
+    "id": "bmw-m5-competition-2021",
+    "model": "BMW M5 Competition xDrive",
+    "year": 2021,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 150000,
+    "engine": {
+      "ro": "4.4 benzină V8",
+      "ru": "4.4 бензин V8"
+    },
+    "priceEur": 85000,
+    "image": "/cars/bmw-m5-competition-2021.webp",
+    "imageAlt": {
+      "ro": "BMW M5 Competition xDrive, 2021",
+      "ru": "BMW M5 Competition xDrive, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720265234807606536"
+  },
+  {
+    "id": "bmw-750e-2023",
+    "model": "BMW 7 Series 750e",
+    "year": 2023,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 107000,
+    "engine": {
+      "ro": "3.0 plug-in hybrid, benzină",
+      "ru": "3.0 подключаемый гибрид, бензин"
+    },
+    "priceEur": 70000,
+    "image": "/cars/bmw-750e-2023.webp",
+    "imageAlt": {
+      "ro": "BMW 7 Series 750e, 2023",
+      "ru": "BMW 7 Series 750e, 2023"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720262924258004231"
+  },
+  {
+    "id": "bmw-550e-2024",
+    "model": "BMW 5 Series 550e",
+    "year": 2024,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 81000,
+    "engine": {
+      "ro": "3.0 plug-in hybrid, benzină",
+      "ru": "3.0 подключаемый гибрид, бензин"
+    },
+    "priceEur": 48000,
+    "image": "/cars/bmw-550e-2024.webp",
+    "imageAlt": {
+      "ro": "BMW 5 Series 550e, 2024",
+      "ru": "BMW 5 Series 550e, 2024"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720252531972099335"
+  },
+  {
+    "id": "bmw-x5-m-sport-2020",
+    "model": "BMW X5 M Sport xDrive",
+    "year": 2020,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 154000,
+    "engine": {
+      "ro": "3.0 plug-in hybrid, benzină",
+      "ru": "3.0 подключаемый гибрид, бензин"
+    },
+    "priceEur": 40000,
+    "image": "/cars/bmw-x5-m-sport-2020.webp",
+    "imageAlt": {
+      "ro": "BMW X5 M Sport xDrive, 2020",
+      "ru": "BMW X5 M Sport xDrive, 2020"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720247306586459410"
+  },
+  {
+    "id": "audi-rsq8-performance-2026",
+    "model": "Audi RSQ8 Performance",
+    "year": 2026,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 15000,
+    "engine": {
+      "ro": "4.0 benzină",
+      "ru": "4.0 бензин"
+    },
+    "priceEur": 130000,
+    "image": "/cars/audi-rsq8-performance-2026.webp",
+    "imageAlt": {
+      "ro": "Audi RSQ8 Performance, 2026",
+      "ru": "Audi RSQ8 Performance, 2026"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7720237266110614802"
+  },
+  {
+    "id": "mercedes-benz-cle-53-2024",
+    "model": "Mercedes-Benz CLE 53",
+    "year": 2024,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 24000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 64000,
+    "image": "/cars/mercedes-benz-cle-53-2024.webp",
+    "imageAlt": {
+      "ro": "Mercedes-Benz CLE 53, 2024",
+      "ru": "Mercedes-Benz CLE 53, 2024"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7719887069207694610"
+  },
+  {
+    "id": "audi-a6-55-tfsie-2020",
+    "model": "Audi A6 55 TFSIe",
+    "year": 2020,
+    "origin": "europe",
+    "status": "offer",
+    "mileageKm": 109000,
+    "engine": {
+      "ro": "2.0 plug-in hybrid, benzină",
+      "ru": "2.0 подключаемый гибрид, бензин"
+    },
+    "priceEur": 24000,
+    "image": "/cars/audi-a6-55-tfsie-2020.webp",
+    "imageAlt": {
+      "ro": "Audi A6 55 TFSIe, 2020",
+      "ru": "Audi A6 55 TFSIe, 2020"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7719875286069792018"
+  },
+  {
+    "id": "mercedes-benz-gle-53-2021",
+    "model": "Mercedes-Benz GLE 53",
+    "year": 2021,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 72000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 51000,
+    "image": "/cars/mercedes-benz-gle-53-2021.webp",
+    "imageAlt": {
+      "ro": "Mercedes-Benz GLE 53, 2021",
+      "ru": "Mercedes-Benz GLE 53, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7719549306549619986"
+  },
+  {
+    "id": "mercedes-benz-s-63-e-2024",
+    "model": "Mercedes-Benz AMG S 63 E",
+    "year": 2024,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 25000,
+    "engine": {
+      "ro": "4.0 plug-in hybrid, benzină",
+      "ru": "4.0 подключаемый гибрид, бензин"
+    },
+    "priceEur": 144000,
+    "image": "/cars/mercedes-benz-s-63-e-2024.webp",
+    "imageAlt": {
+      "ro": "Mercedes-Benz AMG S 63 E, 2024",
+      "ru": "Mercedes-Benz AMG S 63 E, 2024"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7719537085790620946"
+  },
+  {
+    "id": "mercedes-maybach-s-580-2021",
+    "model": "Mercedes-Benz Maybach S 580 4MATIC",
+    "year": 2021,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 56000,
+    "engine": {
+      "ro": "4.0 benzină",
+      "ru": "4.0 бензин"
+    },
+    "priceEur": 130000,
+    "image": "/cars/mercedes-maybach-s-580-2021.webp",
+    "imageAlt": {
+      "ro": "Mercedes-Benz Maybach S 580 4MATIC, 2021",
+      "ru": "Mercedes-Benz Maybach S 580 4MATIC, 2021"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7719530066010705160"
+  },
+  {
+    "id": "bmw-x5-2019",
+    "model": "BMW X5",
+    "year": 2019,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 160000,
+    "engine": {
+      "ro": "3.0 benzină",
+      "ru": "3.0 бензин"
+    },
+    "priceEur": 36000,
+    "image": "/cars/bmw-x5-2019.webp",
+    "imageAlt": {
+      "ro": "BMW X5, 2019",
+      "ru": "BMW X5, 2019"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7719529973983218950"
+  },
+  {
+    "id": "mercedes-maybach-s-580-2022",
+    "model": "Mercedes-Benz Maybach S 580 4MATIC",
+    "year": 2022,
+    "origin": "usa",
+    "status": "offer",
+    "mileageKm": 83000,
+    "engine": {
+      "ro": "4.0 benzină",
+      "ru": "4.0 бензин"
+    },
+    "priceEur": 135000,
+    "image": "/cars/mercedes-maybach-s-580-2022.webp",
+    "imageAlt": {
+      "ro": "Mercedes-Benz Maybach S 580 4MATIC, 2022",
+      "ru": "Mercedes-Benz Maybach S 580 4MATIC, 2022"
+    },
+    "source": "https://www.tiktok.com/@autovit5/photo/7719164724545359122"
   }
 ]
